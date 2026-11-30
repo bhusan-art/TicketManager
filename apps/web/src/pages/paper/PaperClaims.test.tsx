@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { voucher } from '../../test-fixtures';
@@ -57,6 +57,12 @@ describe('paper claims', () => {
     expect(calls.some((c) => c.key === 'POST /vouchers')).toBe(false);
 
     await userEvent.type(screen.getByLabelText('Find employee'), 'rah');
+    // The search waits for typing to pause; the list is already filled from the first load.
+    await waitFor(() =>
+      expect(calls.filter((c) => c.key === 'GET /vouchers/claimants').at(-1)!.query).toBe(
+        'search=rah',
+      ),
+    );
     await screen.findByRole('option', { name: 'Rahul Das (EMP-1024) · Sales' });
     await userEvent.selectOptions(screen.getByLabelText('Claim for'), rahulId);
     await userEvent.selectOptions(screen.getByLabelText('Category'), 'Travel');
@@ -69,9 +75,6 @@ describe('paper claims', () => {
       employeeId: rahulId,
       purpose: 'Client visit',
     });
-    expect(calls.find((c) => c.key === 'GET /vouchers/claimants' && c.query)!.query).toBe(
-      'search=rah',
-    );
   });
 
   it('shows on the claim that it came from paper', async () => {
