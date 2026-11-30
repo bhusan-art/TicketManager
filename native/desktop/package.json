@@ -1,0 +1,51 @@
+{
+  "name": "ticketmanager-desktop",
+  "productName": "TicketManager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TicketManager for Windows: opens your TicketManager server in its own window, with webcam support for bills.",
+  "author": "SCORIGX Innovations Private Limited",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:msi": "electron-builder --win msi --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.2.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.scorigx.ticketmanager",
+    "productName": "TicketManager",
+    "copyright": "SCORIGX Innovations Private Limited",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/default-server.json",
+        "to": "default-server.json"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "msi"
+      ],
+      "artifactName": "TicketManager-${version}-x64.${ext}"
+    },
+    "msi": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TicketManager"
+    }
+  }
+}

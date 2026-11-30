@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The server is often on the office network over plain http (for example http://192.168.1.20:9080)
+  until it moves to a domain with HTTPS, so cleartext is allowed. Certificates the person installed
+  on the phone (Settings > Security > Install certificate) are trusted, for servers that use a
+  self-signed certificate.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
