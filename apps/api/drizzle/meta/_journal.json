@@ -92,6 +92,13 @@
       "when": 1795777404378,
       "tag": "0012_claim_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796015866583,
+      "tag": "0013_paper_claims",
+      "breakpoints": true
     }
   ]
 }
