@@ -6,6 +6,7 @@ import pg from 'pg';
 import { pino } from 'pino';
 import { loadConfig } from './config.js';
 import { makeEmailProcessor, QUEUES } from './jobs.js';
+import { purgeOldChats } from './chatRetention.js';
 import { deliverDue } from './outbox.js';
 import { WORKER_HEARTBEAT_KEY, WORKER_HEARTBEAT_TTL_SECONDS } from '@ticketmanager/shared';
 
@@ -91,8 +92,21 @@ await queue.upsertJobScheduler(
   { name: 'deliver', data: {}, opts: { removeOnComplete: true, removeOnFail: 100 } },
 );
 
+/** Old chats on finished claims and advances: on start, then every 6 hours. */
+async function cleanChats() {
+  try {
+    const removed = await purgeOldChats(pool);
+    if (removed.vouchers || removed.advances) logger.info(removed, 'Old chat messages deleted');
+  } catch (err) {
+    logger.warn({ err: (err as Error).message }, 'Chat cleanup failed');
+  }
+}
+void cleanChats();
+const chatTimer = setInterval(() => void cleanChats(), 6 * 60 * 60 * 1000);
+
 async function shutdown(signal: string) {
   logger.info({ signal }, 'Shutting down worker');
+  clearInterval(chatTimer);
   await emailWorker.close();
   await queue.close();
   redis.disconnect();

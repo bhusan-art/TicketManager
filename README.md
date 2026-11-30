@@ -251,6 +251,7 @@ HTTPS (Google refuses private IP addresses).
 - **Email** goes through an outbox: each email is saved in the `email_outbox` table in the same transaction as the step that causes it, so nothing is sent for a change that fails, and nothing is lost if Redis or the mail server is down. The worker sends due emails (woken by the API, and sweeping every 15 seconds), and retries failures after 1, 5, 15, 60 and 180 minutes before marking them **Failed**.
 - **Email log** (Admin): every email with its status, tries and last error. A failed email can be sent again once the SMTP settings are fixed.
 - **Settings** (Admin): turn workflow emails off (in-app notifications always stay on; invitations and password resets are always emailed), and change the hours between reminders.
+- **Chat** on a claim or advance is plain HTTP polling (every 5 seconds while a chat is open), no WebSockets. The round button in the bottom-right corner lists your conversations. The worker deletes a chat 90 days after its claim is paid, rejected or cancelled, or its advance is closed, rejected or cancelled (`CHAT_KEEP_DAYS` in `apps/worker/src/chatRetention.ts`). The claim itself and the audit log are kept.
 - The worker needs `DATABASE_URL` and `PUBLIC_URL` (for links in emails); Docker Compose sets both.
 - APIs: `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/read`, `GET /notifications/settings`, `GET|POST /vouchers/:id/follow-up`, `GET|POST /advances/:id/follow-up`, `GET /admin/emails`, `POST /admin/emails/:id/retry`, `PUT /admin/settings/notifications`.
 
