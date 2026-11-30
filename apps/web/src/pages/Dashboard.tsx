@@ -33,6 +33,7 @@ import { Kpi } from '../components/Kpi';
 import { CHECK_LABELS, SystemStatusCard } from '../components/SystemStatusCard';
 import { formatDay, VoucherStatus } from '../components/VoucherStatus';
 import { apiGet, getHealth } from '../lib/api';
+import { useAutoRefresh } from '../lib/autoRefresh';
 import { initials } from '../lib/initials';
 
 function greeting(hour: number) {
@@ -113,6 +114,7 @@ export function Dashboard() {
 function EmployeeOverview() {
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [recent, setRecent] = useState<VoucherSummary[] | null>(null);
+  const tick = useAutoRefresh();
 
   useEffect(() => {
     let active = true;
@@ -122,12 +124,12 @@ function EmployeeOverview() {
     );
     apiGet<Paginated<VoucherSummary>>('/vouchers?pageSize=5').then(
       (r) => active && setRecent(r.data),
-      () => active && setRecent([]),
+      () => active && setRecent((r) => r ?? []),
     );
     return () => {
       active = false;
     };
-  }, []);
+  }, [tick]);
 
   const n = (k: string) => counts?.[k] ?? 0;
   const slices = [
@@ -151,7 +153,7 @@ function EmployeeOverview() {
         <Kpi
           label="In progress"
           value={counts ? n('pending') : '…'}
-          sub="waiting for a decision"
+          sub="with your manager or Accounts"
           icon={Timer}
           tone="c4"
           to="/expenses?status=pending"
@@ -159,7 +161,7 @@ function EmployeeOverview() {
         <Kpi
           label="Approved"
           value={counts ? n('approved') : '…'}
-          sub="fully or partly"
+          sub="final approval done"
           icon={CheckCircle2}
           tone="c1"
           to="/expenses?status=approved"
@@ -254,6 +256,7 @@ function EmployeeOverview() {
 function ApproverOverview() {
   const [counts, setCounts] = useState<{ pending: number; queried: number } | null>(null);
   const [advances, setAdvances] = useState<{ review: number } | null>(null);
+  const tick = useAutoRefresh();
 
   useEffect(() => {
     let active = true;
@@ -268,7 +271,7 @@ function ApproverOverview() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [tick]);
 
   return (
     <>
@@ -306,17 +309,18 @@ function ApproverOverview() {
 /** The first few claims in a review queue. */
 function QueuePreview({ base, title }: { base: string; title: string }) {
   const [items, setItems] = useState<ApprovalQueueItem[] | null>(null);
+  const tick = useAutoRefresh();
 
   useEffect(() => {
     let active = true;
     apiGet<Paginated<ApprovalQueueItem>>('/approvals?view=pending&pageSize=5').then(
       (r) => active && setItems(r.data),
-      () => active && setItems([]),
+      () => active && setItems((i) => i ?? []),
     );
     return () => {
       active = false;
     };
-  }, []);
+  }, [tick]);
 
   return (
     <section className="panel queue-panel">

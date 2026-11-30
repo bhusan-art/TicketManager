@@ -109,6 +109,59 @@ describeWithDb('payments', () => {
       ...body,
     });
 
+  it('moves every count and dashboard figure at each step, and only Accounts can pay', async () => {
+    const counts = async () => (await as.employee.get('/vouchers/counts')).body;
+    const dashboard = async () => (await as.accounts.get('/accounts/dashboard')).body;
+
+    const draft = await as.employee.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
+      purpose: 'Client visit',
+      lines: [line(72_000), line(28_000, 'Metro')],
+    });
+    let v = (await as.employee.post(`/vouchers/${draft.body.id}/submit`, { version: 1 })).body;
+    expect(await counts()).toMatchObject({ all: 1, pending: 1, approved: 0 });
+
+    // The manager's approval sends it on to Accounts: still in progress for the employee.
+    v = (await as.manager.post(`/vouchers/${v.id}/approve`, { version: v.version })).body;
+    expect(await counts()).toMatchObject({ pending: 1, approved: 0 });
+    expect(await dashboard()).toMatchObject({
+      toVerify: { count: 1, amountPaise: 100_000 },
+      awaitingPayment: { count: 0 },
+      claimedThisMonth: { count: 1, amountPaise: 100_000 },
+    });
+
+    // Accounts' approval is final: Approved goes up, and the claim waits for payment.
+    v = (await as.accounts.post(`/vouchers/${v.id}/approve`, { version: v.version })).body;
+    expect(await counts()).toMatchObject({ all: 1, pending: 0, approved: 1 });
+    const due = await dashboard();
+    expect(due).toMatchObject({
+      toVerify: { count: 0 },
+      awaitingPayment: { count: 1, amountPaise: 100_000 },
+    });
+    expect(due.monthly.at(-1).approvedPaise).toBe(100_000);
+    expect((await as.manager.get('/approvals/counts')).body).toMatchObject({ pending: 0 });
+
+    // Only Accounts may record the payment. The employee, the manager and the Director can't,
+    // and the employee is never offered it.
+    for (const who of [as.employee, as.manager, as.director]) {
+      expect((await who.get(`/vouchers/${v.id}`)).body.can.pay).toBe(false);
+      expect((await pay(who, v, { amountPaise: 100_000, reference: 'UTR9' })).status).toBe(403);
+    }
+    expect((await as.accounts.get(`/vouchers/${v.id}`)).body.can.pay).toBe(true);
+
+    const paid = await pay(as.accounts, v, { amountPaise: 100_000, reference: 'UTR9' });
+    expect(paid.status).toBe(201);
+    expect(await dashboard()).toMatchObject({
+      awaitingPayment: { count: 0, amountPaise: 0 },
+      paidThisMonth: { count: 1, amountPaise: 100_000 },
+    });
+    expect((await as.employee.get(`/vouchers/${v.id}`)).body).toMatchObject({
+      paymentStatus: 'paid',
+      can: { pay: false },
+    });
+  });
+
   it('pays in instalments and blocks overpayment', async () => {
     const v = await approved();
     expect((await as.accounts.get(`/vouchers/${v.id}`)).body.can.pay).toBe(true);

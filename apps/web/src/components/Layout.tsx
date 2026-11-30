@@ -165,6 +165,8 @@ const TABS: Record<Role, string[]> = {
 
 export function Layout() {
   const user = useUser();
+  const { notice, clearNotice } = useAuth();
+  const navigate = useNavigate();
   const nav = NAV.filter((item) => !item.roles || item.roles.includes(user.activeRole));
   const tabs = TABS[user.activeRole]
     .map((to) => nav.find((item) => item.to === to))
@@ -176,6 +178,12 @@ export function Layout() {
   const online = useOnline();
   const main = useRef<HTMLElement>(null);
   useTableLabels(main);
+
+  // The account or role changed in another tab: start again from the dashboard, so nothing from
+  // the previous person's screens (forms, buttons, figures) stays on show.
+  useEffect(() => {
+    if (notice) navigate('/');
+  }, [notice, navigate]);
 
   // Close the phone menu with Escape (choosing a page closes it too).
   useEffect(() => {
@@ -290,7 +298,16 @@ export function Layout() {
               you&apos;re back online.
             </div>
           )}
-          <Outlet />
+          {notice && (
+            <div className="session-banner" role="alert">
+              <span>{notice}</span>
+              <button type="button" className="icon-btn" aria-label="Dismiss" onClick={clearNotice}>
+                <X size={16} aria-hidden />
+              </button>
+            </div>
+          )}
+          {/* A new person or role gets fresh screens, never ones loaded for someone else. */}
+          <Outlet key={`${user.id}:${user.activeRole}`} />
         </main>
       </div>
       {phone && (
