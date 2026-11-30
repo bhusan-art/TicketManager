@@ -2,9 +2,9 @@ import {
   APP_TIME_ZONE,
   APPROVAL_STATUS_LABELS,
   EXPENSE_KIND_LABELS,
-  PAYMENT_MODE_LABELS,
   PAYMENT_STATUS_LABELS,
   formatAmount,
+  recordVoucherView,
   rupeesInWords,
   type VoucherDetail,
 } from '@ticketmanager/shared';
@@ -39,8 +39,6 @@ const dateTimeFormat = new Intl.DateTimeFormat('en-IN', {
 const day = (iso: string | null) =>
   iso ? dateFormat.format(new Date(`${iso}T12:00:00+05:30`)) : '-';
 const when = (iso: string | null) => (iso ? dateTimeFormat.format(new Date(iso)) : '-');
-/** A timestamp as just its Indian date, "18 Nov 2026". */
-const dateOf = (iso: string | null) => (iso ? dateFormat.format(new Date(iso)) : '');
 
 /**
  * The company logo printed in the voucher's top-left corner. Drop a PNG or JPEG at
@@ -81,43 +79,6 @@ function fitLines(doc: Doc, text: string, widths: number[]): string[] {
   return out.filter((l, i) => l || i === 0);
 }
 
-/** "Cheque · No. 104233 · 28 Nov 2026", from the latest payment that wasn't reversed. */
-export function paymentText(v: VoucherDetail): { mode: string; detail: string } {
-  const paid = v.payments.filter((p) => !p.reversedAt);
-  const last = paid[paid.length - 1];
-  if (!last) return { mode: '', detail: '' };
-  const parts = [
-    last.reference ? (last.mode === 'cheque' ? `No. ${last.reference}` : last.reference) : '',
-    day(last.paidOn),
-    last.note ?? '',
-  ].filter(Boolean);
-  const mode =
-    paid.length > 1
-      ? `${PAYMENT_MODE_LABELS[last.mode]} (${paid.length} instalments)`
-      : PAYMENT_MODE_LABELS[last.mode];
-  return { mode, detail: parts.join(', ') };
-}
-
-/** Who checked (the manager) and who approved (Accounts or the Director), from the timeline. */
-export function signatories(v: VoucherDetail) {
-  const approvals = v.events.filter((e) => e.type === 'approved' && e.actor);
-  const checked = [...approvals].reverse().find((e) => e.actorRole === 'manager');
-  const approvedEvent = [...approvals]
-    .reverse()
-    .find((e) => e.actorRole === 'accounts' || e.actorRole === 'director');
-  const isApproved = v.approvalStatus === 'approved' || v.approvalStatus === 'partially_approved';
-  return {
-    prepared: v.enteredBy
-      ? { name: v.enteredBy.name, at: dateOf(v.submittedAt ?? v.createdAt) }
-      : { name: v.employee.name, at: dateOf(v.submittedAt) },
-    checked: checked ? { name: checked.actor!.name, at: dateOf(checked.at) } : null,
-    approved:
-      isApproved && approvedEvent
-        ? { name: approvedEvent.actor!.name, at: dateOf(approvedEvent.at) }
-        : null,
-  };
-}
-
 /**
  * The company's paper "Record Voucher", filled from the claim: logo, voucher number and date,
  * Category / Particulars, Cash/Cheque, To, At / Purpose, Rupees in words, the Amount box, and
@@ -125,10 +86,8 @@ export function signatories(v: VoucherDetail) {
  */
 function drawRecordVoucher(doc: Doc, v: VoucherDetail, left: number, top: number, width: number) {
   const H = 330;
-  const isApproved = v.approvedTotalPaise !== null && !v.approvalStatus.endsWith('_rejected');
-  const lineAmount = (l: VoucherDetail['lines'][number]) =>
-    isApproved && l.approvedPaise !== null ? l.approvedPaise : l.amountPaise;
-  const total = isApproved ? v.approvedTotalPaise! : v.totalPaise;
+  const rv = recordVoucherView(v);
+  const total = rv.totalPaise;
 
   doc.lineWidth(1).strokeColor(INK).rect(left, top, width, H).stroke();
 
@@ -191,8 +150,8 @@ function drawRecordVoucher(doc: Doc, v: VoucherDetail, left: number, top: number
         ellipsis: true,
       });
   };
-  headerField('Voucher No:', v.number ?? 'DRAFT', top + 16);
-  headerField('Date:', dateOf(v.submittedAt), top + 36);
+  headerField('Voucher No:', rv.number, top + 16);
+  headerField('Date:', rv.date, top + 36);
 
   // Body frame and the signature strip under it.
   const bodyTop = top + 66;
@@ -248,12 +207,7 @@ function drawRecordVoucher(doc: Doc, v: VoucherDetail, left: number, top: number
     doc.text(rupees, boxX + 4, y, { width: boxW - psW - 8, align: 'right', lineBreak: false });
     doc.text(ps, boxX + boxW - psW, y, { width: psW, align: 'center', lineBreak: false });
   };
-  const byCategory = new Map<string, number>();
-  for (const l of v.lines) {
-    const name = l.category?.name ?? 'Other';
-    byCategory.set(name, (byCategory.get(name) ?? 0) + lineAmount(l));
-  }
-  const cats = [...byCategory.entries()];
+  const cats = rv.amounts.map((a) => [a.name, a.paise] as const);
   const maxRows = Math.floor((boxBottom - totalH - boxTop - 24) / 22);
   if (cats.length > 1) {
     const shown = cats.length > maxRows ? cats.slice(0, maxRows - 1) : cats;
@@ -321,30 +275,18 @@ function drawRecordVoucher(doc: Doc, v: VoucherDetail, left: number, top: number
     field('', rest ?? '', x0, contY, x1);
   };
 
-  const categories = cats.map(([name]) => name).join(', ');
-  const particulars = [
-    v.project ? `${v.project.name}` : '',
-    ...v.lines.map((l) => l.description ?? '').filter(Boolean),
-  ]
-    .filter(Boolean)
-    .join('; ');
-  const pay = paymentText(v);
-  const payee = v.employee.employeeCode
-    ? `${v.employee.name} (${v.employee.employeeCode})`
-    : v.employee.name;
-
-  field('Category:', categories, x0, row(0), mid - 6);
-  wrapped('Particulars:', particulars, mid, row(0), row(1));
-  field('Cash/Cheque:', pay.mode, x0, row(2), midPay - 6);
-  wrapped('(Cheque No. with Date & Bank):', pay.detail, midPay, row(2), row(3));
-  field('To', payee, x0, row(4), x1);
-  field('At:', v.location ?? '', x0, row(5), mid - 6);
-  field('Purpose:', v.purpose ?? '', mid, row(5), x1);
+  field('Category:', rv.categories, x0, row(0), mid - 6);
+  wrapped('Particulars:', rv.particulars, mid, row(0), row(1));
+  field('Cash/Cheque:', rv.payment.mode, x0, row(2), midPay - 6);
+  wrapped('(Cheque No. with Date & Bank):', rv.payment.detail, midPay, row(2), row(3));
+  field('To', rv.payee, x0, row(4), x1);
+  field('At:', rv.location, x0, row(5), mid - 6);
+  field('Purpose:', rv.purpose, mid, row(5), x1);
   // Rupees, in words, over two lines.
-  wrapped('Rupees', rupeesInWords(total).replace(/^Rupees\s+/, ''), x0, row(6), row(7));
+  wrapped('Rupees', rv.rupeesWords, x0, row(6), row(7));
 
   // Prepared / Checked / Approved By, with who did it and when.
-  const sig = signatories(v);
+  const sig = rv.signatories;
   const sigW = (width - 28) / 3;
   const people = [
     ['Prepared By', sig.prepared],
@@ -632,7 +574,7 @@ export function renderVoucherPdf(v: VoucherDetail): Promise<Buffer> {
   const range = doc.bufferedPageRange();
   for (let p = range.start; p < range.start + range.count; p++) {
     doc.switchToPage(p);
-    if (!v.number) {
+    if (v.approvalStatus === 'draft') {
       doc.save();
       doc
         .rotate(-35, { origin: [doc.page.width / 2, doc.page.height / 2] })

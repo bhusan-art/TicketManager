@@ -9,25 +9,34 @@ export function Field({
   label,
   error,
   hint,
+  required,
   children,
 }: {
   label: string;
   error?: string;
   hint?: string;
-  children: ReactElement<{ id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }>;
+  /** Shows a star after the label and marks the control as required for screen readers. */
+  required?: boolean;
+  children: ReactElement<{
+    id?: string;
+    'aria-describedby'?: string;
+    'aria-invalid'?: boolean;
+    'aria-required'?: boolean;
+  }>;
 }) {
   const id = useId();
   const controlId = children.props.id ?? `${id}-control`;
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
     <div className="field">
-      <label className="field-label" htmlFor={controlId}>
+      <label className={required ? 'field-label required' : 'field-label'} htmlFor={controlId}>
         {label}
       </label>
       {cloneElement(children, {
         id: controlId,
         'aria-describedby': describedBy,
         'aria-invalid': error ? true : undefined,
+        'aria-required': required || undefined,
       })}
       {hint && !error && (
         <span className="field-hint" id={`${id}-hint`}>

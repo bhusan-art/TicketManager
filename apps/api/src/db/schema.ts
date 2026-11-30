@@ -231,7 +231,7 @@ export const categories = pgTable('categories', {
 
 /**
  * Gapless running numbers per document kind and year, e.g. EXP 2026 → EXP-2026-00001.
- * Taken inside the submitting transaction, so a rolled-back submit doesn't use up a number.
+ * Taken inside the transaction that saves the document, so a rolled-back save doesn't use up a number.
  */
 export const documentCounters = pgTable(
   'document_counters',
@@ -248,7 +248,7 @@ export const vouchers = pgTable(
   'vouchers',
   {
     id: pk(),
-    /** Assigned on submission. */
+    /** Assigned when the claim is first saved (drafts too). A deleted draft leaves its number unused. */
     number: text('number').unique(),
     employeeId: uuid('employee_id')
       .notNull()

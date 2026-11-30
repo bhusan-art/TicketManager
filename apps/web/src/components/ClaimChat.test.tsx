@@ -64,7 +64,9 @@ describe('chat on a claim', () => {
       'GET /vouchers/v1': () => ({ status: 200, body: voucher() }),
     });
     renderApp('/expenses/v1');
-    expect(await screen.findByRole('heading', { name: /voucher/i, level: 1 })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /EXP-2026-00001/, level: 1 }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Chat' })).not.toBeInTheDocument();
     expect(calls.some((c) => c.key === 'GET /vouchers/v1/chat')).toBe(false);
   });

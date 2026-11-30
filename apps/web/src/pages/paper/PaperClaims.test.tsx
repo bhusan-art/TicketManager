@@ -65,6 +65,8 @@ describe('paper claims', () => {
     );
     await screen.findByRole('option', { name: 'Rahul Das (EMP-1024) · Sales' });
     await userEvent.selectOptions(screen.getByLabelText('Claim for'), rahulId);
+    await userEvent.click(screen.getByRole('radio', { name: 'Office expense' }));
+    await userEvent.type(screen.getByLabelText('Location'), 'Pune');
     await userEvent.selectOptions(screen.getByLabelText('Category'), 'Travel');
     await userEvent.type(screen.getByLabelText('Amount (₹)'), '450');
     await userEvent.type(screen.getByLabelText('Description'), 'Cab');

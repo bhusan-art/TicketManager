@@ -4,7 +4,7 @@ import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { categories, departments, projects } from '../src/db/schema.js';
 import { lastMonths } from '../src/reports/routes.js';
-import { paymentText, signatories } from '../src/vouchers/pdf.js';
+import { paymentText, signatories } from '@ticketmanager/shared';
 import { writeFileSync } from 'node:fs';
 import { bearer, describeWithDb, makeUser, signIn, testServices, useTestDb } from './helpers.js';
 

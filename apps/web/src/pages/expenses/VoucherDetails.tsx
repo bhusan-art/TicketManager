@@ -11,6 +11,7 @@ import { useUser } from '../../auth/AuthContext';
 import { Field, FormError } from '../../components/forms';
 import { AnswerPanel } from '../../components/voucher/AnswerPanel';
 import { PaymentPanel } from '../../components/voucher/PaymentPanel';
+import { RecordVoucher } from '../../components/voucher/RecordVoucher';
 import { ReviewPanel } from '../../components/voucher/ReviewPanel';
 import { Timeline } from '../../components/voucher/Timeline';
 import { ClaimChat } from '../../components/ClaimChat';
@@ -191,7 +192,7 @@ export function VoucherDetails() {
           <button className="btn btn-secondary" onClick={() => void downloadPdf()}>
             <Download size={16} aria-hidden /> Download PDF
           </button>
-          {v.number && (
+          {v.submittedAt && (
             <button
               className="btn btn-secondary"
               title="The voucher PDF and every bill, in one ZIP"
@@ -257,7 +258,7 @@ export function VoucherDetails() {
       {v.employee.id === user.id && (
         <FollowUp<VoucherDetail> path={`/vouchers/${v.id}`} version={v.version} onSent={done} />
       )}
-      {v.number && <WhatsAppSend path={`/vouchers/${v.id}`} version={v.version} />}
+      {v.submittedAt && <WhatsAppSend path={`/vouchers/${v.id}`} version={v.version} />}
       {v.can.answer && <AnswerPanel voucher={v} onChange={setVoucher} onDone={done} />}
       {v.can.approve && <ReviewPanel key={v.version} voucher={v} onDone={done} />}
       {v.paymentStatus !== 'not_due' && v.paymentStatus !== 'against_advance' && (
@@ -293,6 +294,8 @@ export function VoucherDetails() {
           </div>
         </form>
       )}
+
+      <RecordVoucher voucher={v} />
 
       <div className="detail-grid">
         <div className="card wide">

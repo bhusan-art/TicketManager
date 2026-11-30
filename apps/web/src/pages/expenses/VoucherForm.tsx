@@ -23,6 +23,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useUser } from '../../auth/AuthContext';
 import { Field, FormError } from '../../components/forms';
+import { RecordVoucher } from '../../components/voucher/RecordVoucher';
 import { TakePhoto } from '../../components/TakePhoto';
 import { useTouch } from '../../lib/media';
 import { shrinkImage } from '../../lib/shrinkImage';
@@ -158,7 +159,7 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
   const user = useUser();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const step = (STEPS.find((s) => s.key === params.get('step'))?.key ?? 'details') as Step;
+  const askedStep = (STEPS.find((s) => s.key === params.get('step'))?.key ?? 'details') as Step;
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [voucher, setVoucher] = useState<VoucherDetail | null>(null);
@@ -442,7 +443,28 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
       attachmentCount: lines[i]!.attachments.length,
     })),
   });
-  const err = (path: string) => fieldErrors[path];
+  // The details must be filled in before the claim moves on to attachments and review.
+  const detailIssues = issues.filter((i) => stepFor(i.path) === 'details');
+  const step: Step = voucher && detailIssues.length ? 'details' : askedStep;
+  const err = (path: string) =>
+    fieldErrors[path] ??
+    (askedStep !== 'details' && step === 'details'
+      ? detailIssues.find((i) => i.path === path)?.message
+      : undefined);
+
+  /** Moves on to attachments only once the required details are filled in. */
+  function nextToAttachments() {
+    if (detailIssues.length) {
+      setFieldErrors({
+        ...(paper && !voucher && !claimantId ? { employeeId: 'Choose whose claim this is' } : {}),
+        ...Object.fromEntries(detailIssues.map((i) => [i.path, i.message])),
+      });
+      setError('Fill in the fields marked * before you add attachments.');
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    void saveAndGo('proofs');
+  }
   const categoryName = (cid: string) =>
     categories.find((c) => c.id === cid)?.name ??
     voucher?.lines.find((l) => l.category?.id === cid)?.category?.name ??
@@ -486,7 +508,14 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
         })}
       </ol>
 
-      <FormError message={error} />
+      <FormError
+        message={
+          error ??
+          (askedStep !== 'details' && step === 'details'
+            ? 'Fill in the fields marked * before you add attachments.'
+            : null)
+        }
+      />
 
       {step === 'details' && (
         <div className="voucher-form">
@@ -516,7 +545,12 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
                 </Field>
               </div>
             )}
-            <Field label="Purpose" error={err('purpose')} hint="e.g. Client visit to Bengaluru">
+            <Field
+              label="Purpose"
+              required
+              error={err('purpose')}
+              hint="e.g. Client visit to Bengaluru"
+            >
               <input
                 value={purpose}
                 maxLength={200}
@@ -548,6 +582,7 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
             )}
             <Field
               label="Location"
+              required
               error={err('location')}
               hint="Where the expense happened, e.g. Pune site or Head office, Mumbai"
             >
@@ -596,7 +631,7 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
                 )}
               </legend>
               <div className="line-grid">
-                <Field label="Category" error={err(`lines.${i}.categoryId`)}>
+                <Field label="Category" required error={err(`lines.${i}.categoryId`)}>
                   <select
                     value={line.categoryId}
                     onChange={(e) => updateLine(line.key, { categoryId: e.target.value })}
@@ -614,7 +649,7 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
                     )}
                   </select>
                 </Field>
-                <Field label="Date of expense" error={err(`lines.${i}.expenseDate`)}>
+                <Field label="Date of expense" required error={err(`lines.${i}.expenseDate`)}>
                   <input
                     type="date"
                     value={line.expenseDate}
@@ -624,6 +659,7 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
                 </Field>
                 <Field
                   label="Amount (₹)"
+                  required
                   error={err(`lines.${i}.amountPaise`)}
                   hint={amountHint(line.amount)}
                 >
@@ -634,7 +670,7 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
                     onChange={(e) => updateLine(line.key, { amount: e.target.value })}
                   />
                 </Field>
-                <Field label="Description" error={err(`lines.${i}.description`)}>
+                <Field label="Description" required error={err(`lines.${i}.description`)}>
                   <input
                     value={line.description}
                     maxLength={500}
@@ -663,7 +699,7 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
               </div>
               {line.isGst && (
                 <div className="line-grid gst-grid">
-                  <Field label="Supplier GSTIN" error={err(`lines.${i}.gstin`)}>
+                  <Field label="Supplier GSTIN" required error={err(`lines.${i}.gstin`)}>
                     <input
                       value={line.gstin}
                       maxLength={15}
@@ -672,7 +708,7 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
                       onChange={(e) => updateLine(line.key, { gstin: e.target.value })}
                     />
                   </Field>
-                  <Field label="Invoice number" error={err(`lines.${i}.invoiceNumber`)}>
+                  <Field label="Invoice number" required error={err(`lines.${i}.invoiceNumber`)}>
                     <input
                       value={line.invoiceNumber}
                       maxLength={40}
@@ -735,7 +771,7 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
             <button
               className="btn btn-primary"
               disabled={busy || lines.length === 0}
-              onClick={() => void saveAndGo('proofs')}
+              onClick={nextToAttachments}
             >
               Next: Attachments →
             </button>
@@ -791,6 +827,7 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
 
       {step === 'review' && voucher && (
         <div className="voucher-form">
+          <RecordVoucher voucher={voucher} />
           <div className="card wide">
             <h2>Expense summary</h2>
             <dl className="details">
@@ -922,7 +959,7 @@ function ExpenseKindPicker({
 }) {
   return (
     <fieldset className={`kind-pick${error ? ' has-error' : ''}`}>
-      <legend>Type of expense</legend>
+      <legend className="required">Type of expense</legend>
       <div className="segmented" role="radiogroup" aria-label="Type of expense">
         {(Object.keys(EXPENSE_KIND_LABELS) as ExpenseKind[]).map((k) => (
           <label key={k} className={value === k ? 'on' : undefined}>
@@ -988,6 +1025,7 @@ function ProjectPicker({
     <>
       <Field
         label="Project"
+        required
         error={error}
         hint="Projects are set up by Accounts. Not in the list? Choose “Add a new project”."
       >

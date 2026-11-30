@@ -130,6 +130,48 @@ describe('Submit expense', () => {
     });
   });
 
+  it('does not move on to attachments until the required details are filled in', async () => {
+    const calls = mockApi(signedIn);
+    renderApp('/expenses/new');
+    await userEvent.click(await screen.findByRole('button', { name: 'Next: Attachments →' }));
+    expect(
+      await screen.findByText('Fill in the fields marked * before you add attachments.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Enter the purpose of this expense')).toBeInTheDocument();
+    expect(screen.getByText('Enter where the expense happened')).toBeInTheDocument();
+    expect(screen.getByText('Describe the expense')).toBeInTheDocument();
+    expect(screen.getByLabelText('Purpose')).toHaveAttribute('aria-required', 'true');
+    expect(calls.some((c) => c.key === 'POST /vouchers')).toBe(false);
+    expect(screen.queryByText(/Attach the bill for each expense/)).not.toBeInTheDocument();
+  });
+
+  it('sends an incomplete draft opened at attachments back to the details', async () => {
+    mockApi({
+      ...signedIn,
+      'GET /vouchers/v9': () => ({
+        status: 200,
+        body: voucher({ id: 'v9', location: null, can: perms({ edit: true, submit: true }) }),
+      }),
+    });
+    renderApp('/expenses/v9/edit?step=proofs');
+    expect(await screen.findByText('Enter where the expense happened')).toBeInTheDocument();
+    expect(screen.queryByText(/Attach the bill for each expense/)).not.toBeInTheDocument();
+  });
+
+  it('shows a draft as the Record Voucher, with its number', async () => {
+    mockApi({
+      ...signedIn,
+      'GET /vouchers/v1': () => ({ status: 200, body: voucher() }),
+    });
+    renderApp('/expenses/v1');
+    const rv = await screen.findByRole('article', { name: 'Record Voucher EXP-2026-00001' });
+    expect(rv).toHaveTextContent('RECORD VOUCHER');
+    expect(rv).toHaveTextContent('Rahul Das (EMP-1024)');
+    expect(rv).toHaveTextContent('Head office');
+    expect(rv).toHaveTextContent('Seven Thousand Two Hundred Only');
+    expect(rv).toHaveTextContent('Prepared By');
+  });
+
   it('flags an amount that is not a number', async () => {
     const calls = mockApi(signedIn);
     renderApp('/expenses/new');

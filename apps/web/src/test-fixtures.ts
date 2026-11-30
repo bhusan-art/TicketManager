@@ -17,7 +17,7 @@ export const perms = (allowed: Partial<VoucherPermissions>): VoucherPermissions 
 
 export const voucher = (over: Partial<VoucherDetail> = {}): VoucherDetail => ({
   id: 'v1',
-  number: null,
+  number: 'EXP-2026-00001',
   purpose: 'Client meeting at Bengaluru',
   approvalStatus: 'draft',
   paymentStatus: 'not_due',
@@ -31,8 +31,8 @@ export const voucher = (over: Partial<VoucherDetail> = {}): VoucherDetail => ({
     designation: null,
   },
   department: { id: 'd1', name: 'Engineering' },
-  expenseKind: null,
-  location: null,
+  expenseKind: 'office',
+  location: 'Head office',
   project: null,
   manager: null,
   submittedAt: null,
