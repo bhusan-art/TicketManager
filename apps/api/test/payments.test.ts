@@ -2,8 +2,10 @@ import { todayIso, type Role } from '@ticketmanager/shared';
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { categories, departments } from '../src/db/schema.js';
+import { categories, departments, projects } from '../src/db/schema.js';
 import { lastMonths } from '../src/reports/routes.js';
+import { paymentText, signatories } from '../src/vouchers/pdf.js';
+import { writeFileSync } from 'node:fs';
 import { bearer, describeWithDb, makeUser, signIn, testServices, useTestDb } from './helpers.js';
 
 describe('lastMonths', () => {
@@ -358,5 +360,69 @@ describeWithDb('payments', () => {
       ageDays: 0,
       outstandingPaise: 60_000,
     });
+  });
+
+  it('fills the Record Voucher PDF from an approved claim paid by cheque', async () => {
+    const [food] = await t.db.insert(categories).values({ name: 'Food and meals' }).returning();
+    const [proj] = await t.db
+      .insert(projects)
+      .values({ name: 'Metro Line 3 survey', code: 'ML3' })
+      .returning();
+    const draft = await as.employee.post('/vouchers', {
+      expenseKind: 'project',
+      projectId: proj!.id,
+      location: 'Pune',
+      purpose: 'Site survey with the client team',
+      lines: [
+        line(72_050, 'Cab from airport to site'),
+        { ...line(18_000, 'Team lunch at site'), categoryId: food!.id },
+      ],
+    });
+    expect(draft.status).toBe(201);
+    let v = (await as.employee.post(`/vouchers/${draft.body.id}/submit`, { version: 1 })).body;
+    v = (await as.manager.post(`/vouchers/${v.id}/approve`, { version: v.version })).body;
+    v = (await as.accounts.post(`/vouchers/${v.id}/approve`, { version: v.version })).body;
+    const paid = await pay(as.accounts, v, {
+      amountPaise: 90_050,
+      mode: 'cheque',
+      reference: '104233',
+      note: 'HDFC Bank',
+    });
+    expect(paid.status).toBe(201);
+
+    const detail = (await as.employee.get(`/vouchers/${v.id}`)).body;
+    expect(paymentText(detail)).toEqual({
+      mode: 'Cheque',
+      detail: expect.stringMatching(/^No\. 104233, \d{2} \w{3} \d{4}, HDFC Bank$/),
+    });
+    expect(signatories(detail)).toMatchObject({
+      prepared: { name: 'Rahul Das' },
+      checked: { name: 'Amit Verma' },
+      approved: { name: 'Neha Joshi' },
+    });
+
+    const res = await as.employee
+      .get(`/vouchers/${v.id}/pdf`)
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(res.status).toBe(200);
+    expect(Buffer.from(res.body).subarray(0, 5).toString()).toBe('%PDF-');
+    if (process.env.PDF_OUT) writeFileSync(`${process.env.PDF_OUT}/record-voucher.pdf`, res.body);
+  });
+
+  it('leaves Checked and Approved By empty until someone approves', async () => {
+    const draft = await as.employee.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
+      purpose: 'Client visit',
+      lines: [line(10_000)],
+    });
+    const v = (await as.employee.post(`/vouchers/${draft.body.id}/submit`, { version: 1 })).body;
+    expect(signatories(v)).toMatchObject({ checked: null, approved: null });
+    expect(paymentText(v)).toEqual({ mode: '', detail: '' });
   });
 });
