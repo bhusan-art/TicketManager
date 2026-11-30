@@ -1,5 +1,5 @@
 {
-  "id": "6e32456c-78b0-4f2e-a5de-423e03d06267",
+  "id": "658b68ba-9283-4842-a7fa-9fc86846cb14",
   "prevId": "21ae3642-0f7e-4965-b0a5-8640ce5feab4",
   "version": "7",
   "dialect": "postgresql",
@@ -816,6 +816,138 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.chat_messages": {
+      "name": "chat_messages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigserial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "voucher_id": {
+          "name": "voucher_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "advance_id": {
+          "name": "advance_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author_role": {
+          "name": "author_role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "chat_messages_voucher_idx": {
+          "name": "chat_messages_voucher_idx",
+          "columns": [
+            {
+              "expression": "voucher_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "chat_messages_advance_idx": {
+          "name": "chat_messages_advance_idx",
+          "columns": [
+            {
+              "expression": "advance_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "chat_messages_voucher_id_vouchers_id_fk": {
+          "name": "chat_messages_voucher_id_vouchers_id_fk",
+          "tableFrom": "chat_messages",
+          "tableTo": "vouchers",
+          "columnsFrom": ["voucher_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "chat_messages_advance_id_advances_id_fk": {
+          "name": "chat_messages_advance_id_advances_id_fk",
+          "tableFrom": "chat_messages",
+          "tableTo": "advances",
+          "columnsFrom": ["advance_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "chat_messages_author_id_users_id_fk": {
+          "name": "chat_messages_author_id_users_id_fk",
+          "tableFrom": "chat_messages",
+          "tableTo": "users",
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chat_messages_one_parent": {
+          "name": "chat_messages_one_parent",
+          "value": "(\"chat_messages\".\"voucher_id\" is null) <> (\"chat_messages\".\"advance_id\" is null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.departments": {
@@ -2816,12 +2948,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "entered_by_id": {
-          "name": "entered_by_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "version": {
           "name": "version",
           "type": "integer",
@@ -2954,15 +3080,6 @@
           "tableFrom": "vouchers",
           "tableTo": "advances",
           "columnsFrom": ["advance_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "vouchers_entered_by_id_users_id_fk": {
-          "name": "vouchers_entered_by_id_users_id_fk",
-          "tableFrom": "vouchers",
-          "tableTo": "users",
-          "columnsFrom": ["entered_by_id"],
           "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
