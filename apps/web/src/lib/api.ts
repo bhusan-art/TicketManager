@@ -27,6 +27,7 @@ export class ApiError extends Error {
  */
 let accessToken: string | null = null;
 let onSignedOut: () => void = () => {};
+let onSession: (session: SessionResponse) => void = () => {};
 let refreshing: Promise<SessionResponse | null> | null = null;
 
 export function setAccessToken(token: string | null) {
@@ -35,6 +36,16 @@ export function setAccessToken(token: string | null) {
 
 export function setSignedOutHandler(handler: () => void) {
   onSignedOut = handler;
+}
+
+/**
+ * Called with every session a refresh returns. The refresh cookie belongs to the browser, not to
+ * the tab, so after someone signs in with another account (or switches role) in another tab, a
+ * refresh here comes back as that account. The app must then show that account, never keep the
+ * old name on screen while working as someone else.
+ */
+export function setSessionHandler(handler: (session: SessionResponse) => void) {
+  onSession = handler;
 }
 
 interface SendOptions {
@@ -76,6 +87,7 @@ export function refreshSession(): Promise<SessionResponse | null> {
         if (res.ok) {
           const session = (await res.json()) as SessionResponse;
           accessToken = session.accessToken;
+          onSession(session);
           return session;
         }
         // 409: another tab rotated the cookie a moment ago. The browser now holds the new one,

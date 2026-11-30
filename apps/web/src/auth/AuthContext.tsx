@@ -1,4 +1,4 @@
-import type { AuthUser, Role, SessionResponse } from '@ticketmanager/shared';
+import { ROLE_LABELS, type AuthUser, type Role, type SessionResponse } from '@ticketmanager/shared';
 import {
   createContext,
   useCallback,
@@ -9,7 +9,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { apiPost, refreshSession, setAccessToken, setSignedOutHandler } from '../lib/api';
+import {
+  apiPost,
+  refreshSession,
+  setAccessToken,
+  setSessionHandler,
+  setSignedOutHandler,
+} from '../lib/api';
 
 /** `offline`: the server couldn't be reached to restore the sign-in; retried when back online. */
 type Status = 'loading' | 'signed-in' | 'signed-out' | 'offline';
@@ -23,6 +29,20 @@ interface AuthState {
   switchRole(role: Role): Promise<void>;
   /** Re-reads the user after a change (e.g. password set). */
   reload(): Promise<void>;
+  /**
+   * Set when the account or role changed underneath this tab (a sign-in, sign-out or role switch
+   * in another tab of the same browser). The screen then starts again from the dashboard.
+   */
+  notice: string | null;
+  clearNotice(): void;
+}
+
+/** Tabs of one browser share one sign-in (the refresh cookie), so they tell each other. */
+const CHANNEL = 'ticketmanager-auth';
+type AuthMessage = { type: 'changed' | 'signed-out' };
+
+function openChannel(): BroadcastChannel | null {
+  return typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL);
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -30,13 +50,56 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const restored = useRef(false);
+  const current = useRef<AuthUser | null>(null);
+  // One channel for this tab: a message posted on it reaches every other tab, never this one.
+  const channel = useRef<BroadcastChannel | null>(null);
+  const tellOtherTabs = useCallback((message: AuthMessage) => {
+    channel.current?.postMessage(message);
+  }, []);
 
   const apply = useCallback((session: SessionResponse | null) => {
     setAccessToken(session?.accessToken ?? null);
+    current.current = session?.user ?? null;
     setUser(session?.user ?? null);
     setStatus(session ? 'signed-in' : 'signed-out');
   }, []);
+
+  // A refresh that comes back as another account or role (changed in another tab) replaces
+  // what this tab shows. Without this the tab kept one person's name and screens while every
+  // request ran as someone else: an employee's tab could show Accounts' "Record payment".
+  useEffect(() => {
+    setSessionHandler((session) => {
+      const was = current.current;
+      if (!was) return;
+      const next = session.user;
+      if (next.id === was.id && next.activeRole === was.activeRole) return;
+      apply(session);
+      setNotice(
+        next.id !== was.id
+          ? `You are now signed in as ${next.name}, because that account was signed in on another tab of this browser.`
+          : `You are now working as ${ROLE_LABELS[next.activeRole]}, because the role was changed on another tab.`,
+      );
+    });
+    return () => setSessionHandler(() => {});
+  }, [apply]);
+
+  // Hear about sign-ins, sign-outs and role switches in other tabs straight away.
+  useEffect(() => {
+    const opened = openChannel();
+    if (!opened) return;
+    channel.current = opened;
+    opened.onmessage = (e: MessageEvent<AuthMessage>) => {
+      if (!current.current) return;
+      if (e.data?.type === 'signed-out') apply(null);
+      else if (e.data?.type === 'changed') void refreshSession().catch(() => {});
+    };
+    return () => {
+      channel.current = null;
+      opened.close();
+    };
+  }, [apply]);
 
   useEffect(() => {
     setSignedOutHandler(() => apply(null));
@@ -89,22 +152,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         restored.current = true;
         apply(session);
+        setNotice(null);
+        tellOtherTabs({ type: 'changed' });
       },
       async signOut() {
         try {
           await apiPost('/auth/logout');
         } finally {
           apply(null);
+          setNotice(null);
+          tellOtherTabs({ type: 'signed-out' });
         }
       },
       async switchRole(role) {
         apply(await apiPost<SessionResponse>('/auth/switch-role', { role }));
+        setNotice(null);
+        tellOtherTabs({ type: 'changed' });
       },
       async reload() {
         apply(await refreshSession());
       },
+      notice,
+      clearNotice: () => setNotice(null),
     }),
-    [status, user, apply],
+    [status, user, notice, apply, tellOtherTabs],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

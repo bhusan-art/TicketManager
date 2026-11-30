@@ -10,6 +10,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError, apiGet } from '../lib/api';
+import { useAutoRefresh } from '../lib/autoRefresh';
 import { initials } from '../lib/initials';
 import { Columns, compactRupees, Donut, HBars, Ring, SERIES } from './charts';
 import { FormError } from './forms';
@@ -36,13 +37,23 @@ export function AccountsOverview({ showLinks }: { showLinks: boolean }) {
   const [data, setData] = useState<AccountsDashboard | null>(null);
   const [report, setReport] = useState<ReportResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const tick = useAutoRefresh();
+
+  const loaded = data !== null;
 
   useEffect(() => {
     let active = true;
     apiGet<AccountsDashboard>('/accounts/dashboard').then(
-      (d) => active && setData(d),
+      (d) => {
+        if (!active) return;
+        setData(d);
+        setError(null);
+      },
+      // A failed re-read keeps the figures already on screen.
       (e: unknown) =>
-        active && setError(e instanceof ApiError ? e.message : 'Could not load the dashboard'),
+        active &&
+        !loaded &&
+        setError(e instanceof ApiError ? e.message : 'Could not load the dashboard'),
     );
     // The spend breakdowns are extra: the dashboard still works without them.
     apiGet<ReportResponse>(`/reports?from=${sixMonthsAgo()}`).then(
@@ -52,7 +63,9 @@ export function AccountsOverview({ showLinks }: { showLinks: boolean }) {
     return () => {
       active = false;
     };
-  }, []);
+    // Re-read on each tick only; `loaded` is read, not a reason to load again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick]);
 
   if (error) return <FormError message={error} />;
   if (!data) return <p className="page-loading">Loading…</p>;
