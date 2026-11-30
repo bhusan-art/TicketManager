@@ -36,6 +36,7 @@ import { accountsRouter, reportsRouter } from './reports/routes.js';
 import { approvalsRouter, voucherReviewRouter } from './vouchers/reviewRoutes.js';
 import { vouchersRouter } from './vouchers/routes.js';
 import { formsRouter } from './documents/formsRoutes.js';
+import { searchRouter } from './search/routes.js';
 import { chatRouter } from './chat/routes.js';
 
 export interface AppOptions {
@@ -127,6 +128,7 @@ export function createApp(options: AppOptions) {
     api.use('/advances', advanceFollowUpRouter(services));
     api.use('/advances', whatsAppRouter('advance', services));
     api.use('/forms', formsRouter(services));
+    api.use('/search', searchRouter(services));
     api.use('/advances', chatRouter('advance', services));
     api.use('/notifications', notificationsRouter(services));
     api.use('/admin/emails', emailLogRouter(services));
