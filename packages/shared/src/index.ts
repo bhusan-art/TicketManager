@@ -16,3 +16,4 @@ export * from './whatsapp.js';
 export * from './system.js';
 export * from './projects.js';
 export * from './search.js';
+export * from './chat.js';
