@@ -63,6 +63,8 @@ describeWithDb('WhatsApp click-to-chat', () => {
 
   async function submitted() {
     const draft = await as.employee.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
       purpose: 'Client visit',
       lines: [
         {

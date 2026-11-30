@@ -81,6 +81,8 @@ describeWithDb('document centre and audit log', () => {
   /** A submitted voucher with one line and (optionally) a bill. */
   async function submitted(who = as.employee, purpose = 'Client visit', withBill = true) {
     const draft = await who.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
       purpose,
       lines: [
         {
@@ -118,7 +120,12 @@ describeWithDb('document centre and audit log', () => {
     const a = await submitted();
     const b = await submitted(as.other, 'Office supplies', false);
     // Drafts never go in.
-    await as.employee.post('/vouchers', { purpose: 'Draft', lines: [] });
+    await as.employee.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
+      purpose: 'Draft',
+      lines: [],
+    });
 
     const preview = await as.accounts.get('/exports/preview');
     expect(preview.body).toMatchObject({

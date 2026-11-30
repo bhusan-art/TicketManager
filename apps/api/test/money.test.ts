@@ -48,8 +48,23 @@ describe('voucherSubmitIssues', () => {
     attachmentCount: 1,
     ...over,
   });
+  const base = {
+    purpose: 'Trip',
+    expenseKind: 'office' as const,
+    projectId: null,
+    location: 'Head office',
+  };
   const issues = (l: SubmittableLine) =>
-    voucherSubmitIssues({ purpose: 'Trip', lines: [l] }, '2026-11-26').map((i) => i.path);
+    voucherSubmitIssues({ ...base, lines: [l] }, '2026-11-26').map((i) => i.path);
+
+  it('needs the expense type, a project for project expenses, and a location', () => {
+    const at = (v: Partial<Parameters<typeof voucherSubmitIssues>[0]>) =>
+      voucherSubmitIssues({ ...base, lines: [line()], ...v }, '2026-11-26').map((i) => i.path);
+    expect(at({ expenseKind: null })).toEqual(['expenseKind']);
+    expect(at({ expenseKind: 'project' })).toEqual(['projectId']);
+    expect(at({ expenseKind: 'project', projectId: 'p1' })).toEqual([]);
+    expect(at({ location: null })).toEqual(['location']);
+  });
 
   it('passes a complete line', () => {
     expect(issues(line())).toEqual([]);

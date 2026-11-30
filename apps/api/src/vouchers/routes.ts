@@ -117,6 +117,20 @@ async function assertAdvance(tx: Tx, advanceId: string | null | undefined, emplo
   }
 }
 
+/** An office expense is never booked to a project. */
+function kindAndPlace(input: {
+  expenseKind?: 'project' | 'office' | null;
+  projectId?: string | null;
+  location?: string | null;
+}) {
+  const expenseKind = input.expenseKind ?? null;
+  return {
+    expenseKind,
+    projectId: expenseKind === 'office' ? null : (input.projectId ?? null),
+    location: input.location ?? null,
+  };
+}
+
 /** A voucher can be booked only to an active project (one it already has may stay). */
 async function assertProject(
   tx: Tx,
@@ -319,14 +333,14 @@ export function vouchersRouter({ db }: Services) {
     const id = await db.transaction(async (tx) => {
       await assertCategories(tx, input.lines, new Set());
       await assertAdvance(tx, input.advanceId, employeeId);
-      await assertProject(tx, input.projectId);
+      await assertProject(tx, kindAndPlace(input).projectId);
       const [voucher] = await tx
         .insert(vouchers)
         .values({
           employeeId,
           enteredById: paper ? req.auth!.userId : null,
           advanceId: input.advanceId ?? null,
-          projectId: input.projectId ?? null,
+          ...kindAndPlace(input),
           purpose: input.purpose ?? null,
           totalPaise: voucherTotal(input.lines),
         })
@@ -392,7 +406,7 @@ export function vouchersRouter({ db }: Services) {
       if (input.advanceId && input.advanceId !== voucher.advanceId) {
         await assertAdvance(tx, input.advanceId, voucher.employeeId);
       }
-      await assertProject(tx, input.projectId, voucher.projectId);
+      await assertProject(tx, kindAndPlace(input).projectId, voucher.projectId);
 
       const keep = input.lines.map((l) => l.id).filter((x): x is string => !!x);
       // Removing a line removes its proofs too (the database cascades and deletes the files).
@@ -418,7 +432,7 @@ export function vouchersRouter({ db }: Services) {
         .update(vouchers)
         .set({
           advanceId: input.advanceId ?? null,
-          projectId: input.projectId ?? null,
+          ...kindAndPlace(input),
           purpose: input.purpose ?? null,
           totalPaise: total,
           version: sql`${vouchers.version} + 1`,
@@ -471,6 +485,9 @@ export function vouchersRouter({ db }: Services) {
       const lines = await getVoucherLines(tx, id);
       const issues = voucherSubmitIssues({
         purpose: voucher.purpose,
+        expenseKind: voucher.expenseKind,
+        projectId: voucher.projectId,
+        location: voucher.location,
         lines: lines.map((l) => ({
           ...l,
           categoryId: l.category?.id ?? null,

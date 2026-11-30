@@ -44,6 +44,8 @@ describeWithDb('chat on a claim or advance', () => {
 
   async function draftClaim() {
     const res = await as(rahul).post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
       purpose: 'Pune trip',
       lines: [
         {

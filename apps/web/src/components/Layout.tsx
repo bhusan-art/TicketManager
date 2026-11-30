@@ -98,6 +98,13 @@ const NAV: NavItem[] = [
     group: 'Accounts',
   },
   {
+    to: '/projects',
+    label: 'Projects',
+    icon: FolderKanban,
+    roles: ['accounts'],
+    group: 'Accounts',
+  },
+  {
     to: '/reports',
     label: 'Reports',
     icon: ChartColumn,

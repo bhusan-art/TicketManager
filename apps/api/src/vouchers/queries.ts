@@ -136,6 +136,8 @@ export async function getVoucherDetail(
       designation: row.employee.designation,
     },
     department,
+    expenseKind: v.expenseKind,
+    location: v.location,
     project:
       v.projectId && row.projectName
         ? { id: v.projectId, name: projectLabel({ name: row.projectName, code: row.projectCode }) }
@@ -180,6 +182,8 @@ export const voucherSummaryColumns = {
   submittedAt: vouchers.submittedAt,
   createdAt: vouchers.createdAt,
   updatedAt: vouchers.updatedAt,
+  expenseKind: vouchers.expenseKind,
+  location: vouchers.location,
   lineCount: sql<number>`(select count(*)::int from voucher_lines l where l.voucher_id = "vouchers"."id")`,
   expenseDate: sql<
     string | null

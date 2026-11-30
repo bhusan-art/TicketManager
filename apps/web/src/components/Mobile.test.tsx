@@ -32,6 +32,8 @@ const row = (over: Partial<VoucherSummary> = {}): VoucherSummary => ({
   number: 'EXP-2026-00148',
   purpose: 'Client meeting at Bengaluru',
   approvalStatus: 'pending_manager',
+  expenseKind: null,
+  location: null,
   project: null,
   paymentStatus: 'not_due',
   totalPaise: 720_000,

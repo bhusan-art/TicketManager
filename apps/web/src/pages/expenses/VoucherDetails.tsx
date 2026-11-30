@@ -1,4 +1,9 @@
-import { formatRupees, rupeesInWords, type VoucherDetail } from '@ticketmanager/shared';
+import {
+  EXPENSE_KIND_LABELS,
+  formatRupees,
+  rupeesInWords,
+  type VoucherDetail,
+} from '@ticketmanager/shared';
 import { Download, FileArchive, FileText, Paperclip, Pencil, Trash2, XCircle } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -300,8 +305,16 @@ export function VoucherDetails() {
             </dd>
             <dt>Department</dt>
             <dd>{v.department?.name ?? '—'}</dd>
-            <dt>Project</dt>
-            <dd>{v.project?.name ?? 'No project'}</dd>
+            <dt>Expense type</dt>
+            <dd>{v.expenseKind ? EXPENSE_KIND_LABELS[v.expenseKind] : '—'}</dd>
+            {v.expenseKind !== 'office' && (
+              <>
+                <dt>Project</dt>
+                <dd>{v.project?.name ?? 'No project'}</dd>
+              </>
+            )}
+            <dt>Location</dt>
+            <dd>{v.location ?? '—'}</dd>
             <dt>Reporting manager</dt>
             <dd>{v.manager?.name ?? '—'}</dd>
             <dt>Waiting on</dt>

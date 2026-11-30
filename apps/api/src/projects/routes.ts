@@ -1,10 +1,15 @@
-import { projectSchema, updateProjectSchema, type Project } from '@ticketmanager/shared';
-import { asc, eq } from 'drizzle-orm';
+import {
+  projectSchema,
+  suggestProjectSchema,
+  updateProjectSchema,
+  type Project,
+} from '@ticketmanager/shared';
+import { asc, eq, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { recordAudit } from '../audit/audit.js';
 import { requireAuth, requireRole } from '../auth/middleware.js';
-import { projects } from '../db/schema.js';
+import { projects, users } from '../db/schema.js';
 import { conflict, notFound } from '../http/errors.js';
 import { parseBody, parseParams, parseQuery } from '../http/validate.js';
 import type { Services } from '../services.js';
@@ -12,13 +17,20 @@ import type { Services } from '../services.js';
 const idParams = z.object({ id: z.uuid() });
 const listQuery = z.object({ all: z.enum(['true', 'false']).optional() });
 
-export const toProject = (row: typeof projects.$inferSelect): Project => ({
+export const toProject = (
+  row: typeof projects.$inferSelect,
+  addedByName: string | null = null,
+): Project => ({
   id: row.id,
   name: row.name,
   code: row.code,
   description: row.description,
   status: row.status,
+  addedBy: row.addedById ? { id: row.addedById, name: addedByName ?? 'Someone' } : null,
 });
+
+/** Admins and Accounts look after the project list. */
+const MANAGERS = ['admin', 'accounts'] as const;
 
 /** Company projects. Everyone reads the active ones (to book a voucher); admins manage them. */
 export function projectsRouter({ db }: Services) {
@@ -31,11 +43,12 @@ export function projectsRouter({ db }: Services) {
     const everything =
       all === 'true' && ['admin', 'accounts', 'director'].includes(req.auth!.activeRole);
     const rows = await db
-      .select()
+      .select({ p: projects, addedByName: users.name })
       .from(projects)
+      .leftJoin(users, eq(users.id, projects.addedById))
       .where(everything ? undefined : eq(projects.status, 'active'))
       .orderBy(asc(projects.name));
-    res.json({ data: rows.map(toProject) });
+    res.json({ data: rows.map((r) => toProject(r.p, r.addedByName)) });
   });
 
   async function assertFree(input: { name?: string; code?: string | null }, exceptId?: string) {
@@ -43,7 +56,7 @@ export function projectsRouter({ db }: Services) {
       const [taken] = await db
         .select({ id: projects.id })
         .from(projects)
-        .where(eq(projects.name, input.name));
+        .where(sql`lower(${projects.name}) = lower(${input.name})`);
       if (taken && taken.id !== exceptId) throw conflict('A project with this name already exists');
     }
     if (input.code) {
@@ -55,7 +68,7 @@ export function projectsRouter({ db }: Services) {
     }
   }
 
-  router.post('/', requireRole('admin'), async (req, res) => {
+  router.post('/', requireRole(...MANAGERS), async (req, res) => {
     const input = parseBody(projectSchema, req);
     await assertFree(input);
     const row = await db.transaction(async (tx) => {
@@ -82,7 +95,48 @@ export function projectsRouter({ db }: Services) {
     res.status(201).json(toProject(row));
   });
 
-  router.patch('/:id', requireRole('admin'), async (req, res) => {
+  /**
+   * Anyone filling in a claim can add a project that isn't listed. It is ready to use at once and
+   * marked with who added it, so Accounts can check, rename or close it. Adding a name that
+   * already exists returns that project instead (reopening it is left to Accounts).
+   */
+  router.post('/suggest', async (req, res) => {
+    const { name } = parseBody(suggestProjectSchema, req);
+    const result = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(projects)
+        .where(sql`lower(${projects.name}) = lower(${name})`);
+      if (existing) {
+        if (existing.status !== 'active') {
+          throw conflict(
+            `"${existing.name}" is closed. Ask Accounts to reopen it, or pick another project.`,
+          );
+        }
+        return { row: existing, created: false };
+      }
+      const [created] = await tx
+        .insert(projects)
+        .values({ name, status: 'active', addedById: req.auth!.userId })
+        .returning();
+      await recordAudit(tx, {
+        action: 'project.created',
+        entityType: 'project',
+        entityId: created!.id,
+        actorId: req.auth!.userId,
+        actorRole: req.auth!.activeRole,
+        after: { name, addedFromClaim: true },
+        req,
+      });
+      return { row: created!, created: true };
+    });
+    const [adder] = result.row.addedById
+      ? await db.select({ name: users.name }).from(users).where(eq(users.id, result.row.addedById))
+      : [];
+    res.status(result.created ? 201 : 200).json(toProject(result.row, adder?.name ?? null));
+  });
+
+  router.patch('/:id', requireRole(...MANAGERS), async (req, res) => {
     const { id } = parseParams(idParams, req);
     const input = parseBody(updateProjectSchema, req);
     await assertFree(input, id);

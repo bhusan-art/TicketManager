@@ -33,6 +33,7 @@ import {
   PAYMENT_STATUSES,
   PROJECT_STATUSES,
   ROLES,
+  EXPENSE_KINDS,
   USER_STATUSES,
   VOUCHER_EVENT_TYPES,
   type Role,
@@ -213,6 +214,8 @@ export const projects = pgTable('projects', {
   code: text('code').unique(),
   description: text('description'),
   status: text('status', { enum: PROJECT_STATUSES }).notNull().default('active'),
+  /** The employee who added it from a claim. Null when Accounts or an admin added it. */
+  addedById: uuid('added_by_id').references((): AnyPgColumn => users.id),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -258,6 +261,10 @@ export const vouchers = pgTable(
     purpose: text('purpose'),
     /** The company project the expense was for. */
     projectId: uuid('project_id').references((): AnyPgColumn => projects.id),
+    /** project or office. */
+    expenseKind: text('expense_kind', { enum: EXPENSE_KINDS }),
+    /** Where the expense happened. */
+    location: text('location'),
     approvalStatus: text('approval_status', { enum: APPROVAL_STATUSES }).notNull().default('draft'),
     paymentStatus: text('payment_status', { enum: PAYMENT_STATUSES }).notNull().default('not_due'),
     totalPaise: paise('total_paise'),

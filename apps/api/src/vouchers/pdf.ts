@@ -1,6 +1,7 @@
 import {
   APP_TIME_ZONE,
   APPROVAL_STATUS_LABELS,
+  EXPENSE_KIND_LABELS,
   PAYMENT_STATUS_LABELS,
   formatAmount,
   rupeesInWords,
@@ -90,7 +91,9 @@ export function renderVoucherPdf(v: VoucherDetail): Promise<Buffer> {
     ['Department', v.department?.name ?? '-'],
     ['Reporting manager', v.manager?.name ?? '-'],
     ['Submitted', when(v.submittedAt)],
+    ['Expense type', v.expenseKind ? EXPENSE_KIND_LABELS[v.expenseKind] : '-'],
     ['Project', v.project?.name ?? '-'],
+    ['Location', v.location ?? '-'],
   ];
   const col = width / 2;
   const top = doc.y;
