@@ -136,7 +136,7 @@ function drawRecordVoucher(doc: Doc, v: VoucherDetail, left: number, top: number
   const rightX = left + width - 165;
   const logo = voucherLogoPath();
   if (logo) {
-    doc.image(logo, left + 14, top + 12, { fit: [120, 44], valign: 'center' });
+    doc.image(logo, left + 12, top + 9, { fit: [124, 50], valign: 'center' });
   } else {
     doc
       .save()
