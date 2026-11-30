@@ -35,6 +35,7 @@ import { paymentQueueRouter, voucherPaymentsRouter } from './payments/routes.js'
 import { accountsRouter, reportsRouter } from './reports/routes.js';
 import { approvalsRouter, voucherReviewRouter } from './vouchers/reviewRoutes.js';
 import { vouchersRouter } from './vouchers/routes.js';
+import { formsRouter } from './documents/formsRoutes.js';
 import { searchRouter } from './search/routes.js';
 import { chatRouter } from './chat/routes.js';
 
@@ -126,6 +127,7 @@ export function createApp(options: AppOptions) {
     api.use('/admin/settings/advances', advanceSettingsRouter(services));
     api.use('/advances', advanceFollowUpRouter(services));
     api.use('/advances', whatsAppRouter('advance', services));
+    api.use('/forms', formsRouter(services));
     api.use('/search', searchRouter(services));
     api.use('/advances', chatRouter('advance', services));
     api.use('/notifications', notificationsRouter(services));
