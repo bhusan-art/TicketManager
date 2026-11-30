@@ -169,8 +169,20 @@ export const voucherLineInputSchema = z.object({
 });
 export type VoucherLineInput = z.input<typeof voucherLineInputSchema>;
 
+/** Whether a claim was for a company project or for running the office. */
+export const EXPENSE_KINDS = ['project', 'office'] as const;
+export type ExpenseKind = (typeof EXPENSE_KINDS)[number];
+export const EXPENSE_KIND_LABELS: Record<ExpenseKind, string> = {
+  project: 'Project expense',
+  office: 'Office expense',
+};
+
 export const createVoucherSchema = z.object({
   purpose: optionalText(200),
+  /** Project or office expense. Needed to submit. */
+  expenseKind: z.enum(EXPENSE_KINDS).nullable().optional(),
+  /** Where the expense happened, e.g. "Pune site". Needed to submit. */
+  location: optionalText(120),
   /** An open advance of the employee's that this claim settles. */
   advanceId: z.uuid().nullable().optional(),
   /** The company project the expense was for, if any. */
@@ -267,6 +279,8 @@ export interface VoucherDetail {
   version: number;
   employee: VoucherEmployee;
   department: Ref | null;
+  expenseKind: ExpenseKind | null;
+  location: string | null;
   /** The project the expense was for. */
   project: Ref | null;
   /** Reporting manager at the time of submission. */
@@ -311,6 +325,8 @@ export interface VoucherSummary {
   /** Earliest expense date on the voucher. */
   expenseDate: string | null;
   categories: string[];
+  expenseKind: ExpenseKind | null;
+  location: string | null;
   project: Ref | null;
   submittedAt: string | null;
   createdAt: string;
@@ -342,13 +358,25 @@ export type SubmittableLine = Pick<
  * The web app shows these on the review step; the API runs the same check on submit.
  */
 export function voucherSubmitIssues(
-  voucher: { purpose: string | null; lines: SubmittableLine[] },
+  voucher: {
+    purpose: string | null;
+    expenseKind: ExpenseKind | null;
+    projectId: string | null;
+    location: string | null;
+    lines: SubmittableLine[];
+  },
   today = todayIso(),
 ): Issue[] {
   const issues: Issue[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
 
+  if (!voucher.expenseKind)
+    add('expenseKind', 'Choose whether this is a project or office expense');
+  else if (voucher.expenseKind === 'project' && !voucher.projectId) {
+    add('projectId', 'Choose the project, or add it if it is not in the list');
+  }
   if (!voucher.purpose) add('purpose', 'Enter the purpose of this expense');
+  if (!voucher.location) add('location', 'Enter where the expense happened');
   if (voucher.lines.length === 0) add('lines', 'Add at least one expense line');
 
   voucher.lines.forEach((line, i) => {

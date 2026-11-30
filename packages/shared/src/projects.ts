@@ -22,12 +22,19 @@ export const projectSchema = z.object({
 });
 export const updateProjectSchema = projectSchema.partial();
 
+/** What anyone can send to add a missing project while filling in a claim. */
+export const suggestProjectSchema = z.object({
+  name: z.string().trim().min(2, 'Enter the project name').max(100),
+});
+
 export interface Project {
   id: string;
   name: string;
   code: string | null;
   description: string | null;
   status: ProjectStatus;
+  /** Set when an employee added it from a claim, so Accounts can check it. */
+  addedBy: { id: string; name: string } | null;
 }
 
 /** "PRJ-104 · Metro line" or just the name. */

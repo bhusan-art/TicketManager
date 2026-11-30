@@ -82,6 +82,8 @@ describeWithDb('notifications, emails and follow-ups', () => {
 
   async function submitted() {
     const draft = await as.employee.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
       purpose: 'Client visit',
       lines: [line(100_000)],
     });
@@ -335,7 +337,12 @@ describeWithDb('notifications, emails and follow-ups', () => {
       });
     }
 
-    const draft = await as.employee.post('/vouchers', { purpose: 'Later', lines: [line(5_000)] });
+    const draft = await as.employee.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
+      purpose: 'Later',
+      lines: [line(5_000)],
+    });
     const state = await as.employee.get(`/vouchers/${draft.body.id}/follow-up`);
     expect(state.body).toMatchObject({ waitingOn: null, canSend: false });
     expect((await as.employee.post(`/vouchers/${draft.body.id}/follow-up`)).status).toBe(409);

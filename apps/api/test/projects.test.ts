@@ -48,6 +48,8 @@ describeWithDb('projects and employment types', () => {
 
   async function submit(auth: Record<string, string>, projectId: string | null, amount: number) {
     const res = await as(auth).post('/vouchers', {
+      expenseKind: projectId ? 'project' : 'office',
+      location: 'Pune site',
       purpose: 'Site visit',
       projectId,
       lines: [
@@ -83,12 +85,84 @@ describeWithDb('projects and employment types', () => {
     expect((await as(accounts).get('/projects?all=true')).body.data).toHaveLength(2);
   });
 
+  it('lets Accounts manage projects and anyone add a missing one from a claim', async () => {
+    const site = await as(accounts).post('/projects', { name: 'Pune depot', code: 'PRJ-7' });
+    expect(site.status).toBe(201);
+    expect(site.body.addedBy).toBeNull();
+    await as(accounts)
+      .patch(`/projects/${site.body.id}`, { name: 'Pune depot (phase 1)' })
+      .expect(200);
+    await as(rahul).patch(`/projects/${site.body.id}`, { name: 'x' }).expect(403);
+
+    // An employee adds a project that isn't listed; it is usable at once and shows who added it.
+    const added = await as(rahul).post('/projects/suggest', { name: 'Nashik survey' });
+    expect(added.status).toBe(201);
+    expect(added.body).toMatchObject({ status: 'active', addedBy: { name: 'Rahul Das' } });
+    // The same name (any case) returns the existing project rather than a duplicate.
+    const again = await as(rahul).post('/projects/suggest', { name: 'nashik SURVEY' });
+    expect(again.status).toBe(200);
+    expect(again.body.id).toBe(added.body.id);
+    const listed = (await as(accounts).get('/projects?all=true')).body.data;
+    expect(listed.find((p: { id: string }) => p.id === added.body.id).addedBy.name).toBe(
+      'Rahul Das',
+    );
+
+    // A closed project can't be added back by an employee.
+    await as(accounts).patch(`/projects/${added.body.id}`, { status: 'inactive' }).expect(200);
+    await as(rahul).post('/projects/suggest', { name: 'Nashik survey' }).expect(409);
+    await as(rahul).post('/projects/suggest', { name: ' ' }).expect(400);
+  });
+
+  it('needs a project for a project expense and drops it for an office expense', async () => {
+    const metro = (await as(admin).post('/projects', { name: 'Metro line' })).body;
+    const line = {
+      categoryId: travel,
+      expenseDate: '2026-11-18',
+      description: 'Cab',
+      amountPaise: 1_000,
+      missingProofReason: 'No bill',
+    };
+    const draft = (
+      await as(rahul).post('/vouchers', {
+        expenseKind: 'project',
+        purpose: 'Visit',
+        lines: [line],
+      })
+    ).body;
+    const sent = await as(rahul).post(`/vouchers/${draft.id}/submit`, { version: draft.version });
+    expect(sent.status).toBe(400);
+    expect(sent.body.error.details.map((d: { path: string }) => d.path)).toEqual([
+      'projectId',
+      'location',
+    ]);
+
+    const office = await as(rahul).patch(`/vouchers/${draft.id}`, {
+      version: draft.version,
+      expenseKind: 'office',
+      projectId: metro.id,
+      location: 'Head office, Mumbai',
+      purpose: 'Visit',
+      lines: [line],
+    });
+    expect(office.status).toBe(200);
+    expect(office.body).toMatchObject({
+      expenseKind: 'office',
+      project: null,
+      location: 'Head office, Mumbai',
+    });
+    await as(rahul)
+      .post(`/vouchers/${draft.id}/submit`, { version: office.body.version })
+      .expect(200);
+  });
+
   it('books a voucher to a project, refuses a closed one, and totals spend per project', async () => {
     const metro = (await as(admin).post('/projects', { name: 'Metro line', code: 'PRJ-104' })).body;
     const bridge = (await as(admin).post('/projects', { name: 'Bridge' })).body;
     const closed = (await as(admin).post('/projects', { name: 'Closed', status: 'inactive' })).body;
 
     const bad = await as(rahul).post('/vouchers', {
+      expenseKind: 'project',
+      location: 'Pune site',
       purpose: 'x',
       projectId: closed.id,
       lines: [],
@@ -105,7 +179,13 @@ describeWithDb('projects and employment types', () => {
 
     // A project closed after drafting blocks submission until another is chosen.
     const draft = (
-      await as(rahul).post('/vouchers', { purpose: 'Later', projectId: bridge.id, lines: [] })
+      await as(rahul).post('/vouchers', {
+        expenseKind: 'project',
+        location: 'Pune site',
+        purpose: 'Later',
+        projectId: bridge.id,
+        lines: [],
+      })
     ).body;
     await as(admin).patch(`/projects/${bridge.id}`, { status: 'inactive' });
     const blocked = await as(rahul).post(`/vouchers/${draft.id}/submit`, {

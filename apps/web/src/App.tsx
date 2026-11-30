@@ -166,6 +166,14 @@ export function App() {
             }
           />
           <Route
+            path="projects"
+            element={
+              <RequireRole roles={['accounts']}>
+                <Projects />
+              </RequireRole>
+            }
+          />
+          <Route
             path="admin/emails"
             element={
               <RequireRole roles={['admin']}>

@@ -64,6 +64,8 @@ describeWithDb('paper claims typed in by Accounts', () => {
     ]);
 
     const created = await as(neha).post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
       employeeId: rahulId,
       purpose: 'Client visit (paper claim)',
       lines: [line()],
@@ -113,6 +115,8 @@ describeWithDb('paper claims typed in by Accounts', () => {
   it('gives a returned paper claim back to the employee', async () => {
     const created = (
       await as(neha).post('/vouchers', {
+        expenseKind: 'office',
+        location: 'Head office',
         employeeId: rahulId,
         purpose: 'Paper claim',
         lines: [line()],

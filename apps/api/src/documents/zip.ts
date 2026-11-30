@@ -1,6 +1,7 @@
 import {
   APP_TIME_ZONE,
   APPROVAL_STATUS_LABELS,
+  EXPENSE_KIND_LABELS,
   PAYMENT_STATUS_LABELS,
   type VoucherDetail,
 } from '@ticketmanager/shared';
@@ -50,7 +51,9 @@ const MANIFEST_HEADER = [
   'Employee',
   'Employee code',
   'Department',
+  'Expense type',
   'Project',
+  'Location',
   'Purpose',
   'Submitted on',
   'Approval status',
@@ -129,7 +132,9 @@ function manifestRow(v: VoucherDetail, folder: string, listed: string[]) {
     v.employee.name,
     v.employee.employeeCode,
     v.department?.name ?? null,
+    v.expenseKind ? EXPENSE_KIND_LABELS[v.expenseKind] : null,
     v.project?.name ?? null,
+    v.location,
     v.purpose,
     istDate(v.submittedAt),
     APPROVAL_STATUS_LABELS[v.approvalStatus],

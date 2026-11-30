@@ -36,6 +36,8 @@ const summary = (over: Partial<VoucherSummary> = {}): VoucherSummary => ({
   number: 'EXP-2026-00148',
   purpose: 'Client meeting at Bengaluru',
   approvalStatus: 'pending_manager',
+  expenseKind: null,
+  location: null,
   project: null,
   paymentStatus: 'not_due',
   totalPaise: 720_000,
@@ -98,19 +100,30 @@ describe('Submit expense', () => {
     await userEvent.type(await screen.findByLabelText('Purpose'), 'Client meeting at Bengaluru');
     await screen.findByRole('option', { name: 'Travel' });
     await userEvent.selectOptions(screen.getByLabelText('Category'), 'Travel');
+    // The project list only appears for a project expense.
+    expect(screen.queryByLabelText('Project')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: 'Project expense' }));
     await userEvent.selectOptions(screen.getByLabelText('Project'), 'PRJ-104 · Mumbai Metro');
+    await userEvent.type(screen.getByLabelText('Location'), 'Bengaluru');
     await userEvent.type(screen.getByLabelText('Amount (₹)'), '7,200.5');
+    // The amount is spelt out as it is typed, as on the printed voucher.
+    expect(
+      screen.getAllByText('Rupees Seven Thousand Two Hundred and Fifty Paise Only'),
+    ).toHaveLength(2);
     await userEvent.type(screen.getByLabelText('Description'), 'Cab to client office');
     await userEvent.click(screen.getByRole('button', { name: 'Next: Attachments →' }));
 
     expect(await screen.findByText('taxi.pdf')).toBeInTheDocument();
     const body = calls.find((c) => c.key === 'POST /vouchers')!.body as {
       purpose: string;
+      expenseKind: string;
+      location: string;
       projectId: string | null;
       lines: { amountPaise: number; categoryId: string }[];
     };
     expect(body.purpose).toBe('Client meeting at Bengaluru');
     expect(body.projectId).toBe('00000000-0000-4000-8000-0000000000a1');
+    expect(body).toMatchObject({ expenseKind: 'project', location: 'Bengaluru' });
     expect(body.lines[0]).toMatchObject({
       amountPaise: 720_050,
       categoryId: '00000000-0000-4000-8000-000000000001',
@@ -148,11 +161,12 @@ describe('Submit expense', () => {
       submittedAt: '2026-11-18T10:00:00Z',
       can: perms({ cancel: true, comment: true }),
     });
-    let current = voucher();
+    const place = { expenseKind: 'office' as const, location: 'Head office' };
+    let current = voucher(place);
     const calls = mockApi({
       ...signedIn,
       'GET /vouchers/v1': () => ({ status: 200, body: current }),
-      'PATCH /vouchers/v1': () => ({ status: 200, body: voucher({ version: 4 }) }),
+      'PATCH /vouchers/v1': () => ({ status: 200, body: voucher({ ...place, version: 4 }) }),
       'POST /vouchers/v1/submit': () => {
         current = submitted;
         return { status: 200, body: submitted };

@@ -99,6 +99,13 @@
       "when": 1796015866583,
       "tag": "0013_paper_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796020532839,
+      "tag": "0014_expense_kind_location",
+      "breakpoints": true
     }
   ]
 }

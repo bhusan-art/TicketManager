@@ -233,6 +233,8 @@ describeWithDb('advances', () => {
   /** A voucher tagged to the advance, submitted and approved by the manager and Accounts. */
   async function claim(advanceId: string, amountPaise: number, approve = true, who = as.employee) {
     const draft = await who.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
       purpose: 'Pune trip',
       advanceId,
       lines: [line(amountPaise)],
@@ -388,6 +390,8 @@ describeWithDb('advances', () => {
     // A closed advance takes no new claims.
     expect((await as.employee.get('/advances/linkable')).body.data).toEqual([]);
     const late = await as.employee.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
       purpose: 'x',
       advanceId: a.body.id,
       lines: [line(1_000)],
@@ -443,6 +447,8 @@ describeWithDb('advances', () => {
     // A voucher holds one advance at most, and only its own employee's open one.
     const b = await openAdvance(500_000, as.other);
     const theirs = await as.employee.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
       purpose: 'x',
       advanceId: b.id,
       lines: [line(1_000)],

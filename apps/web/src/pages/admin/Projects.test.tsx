@@ -13,6 +13,7 @@ const project = (over: Partial<Project> = {}): Project => ({
   code: 'PRJ-104',
   description: null,
   status: 'active',
+  addedBy: null,
   ...over,
 });
 

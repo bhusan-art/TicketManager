@@ -58,9 +58,10 @@ export function Projects() {
         <div>
           <h1>Projects</h1>
           <p className="muted">
-            Employees book each voucher to a project, so Accounts can see the spend per project
-            under Reports. Close a finished project instead of deleting it: old vouchers keep it,
-            and new ones can&apos;t use it.
+            Employees book each project expense to a project, so you can see the spend per project
+            under Reports. Employees can add a project that isn&apos;t listed while filling in a
+            claim; those show who added them, so you can check the name. Close a finished project
+            instead of deleting it: old vouchers keep it, and new ones can&apos;t use it.
           </p>
         </div>
         <button className="btn btn-primary" onClick={() => setDraft({ ...blank })}>
@@ -131,7 +132,12 @@ export function Projects() {
           <tbody>
             {projects.map((c) => (
               <tr key={c.id}>
-                <td>{c.name}</td>
+                <td>
+                  {c.name}
+                  {c.addedBy && (
+                    <div className="muted small">Added by {c.addedBy.name} from a claim</div>
+                  )}
+                </td>
                 <td>{c.code ?? '—'}</td>
                 <td>{c.description ?? '—'}</td>
                 <td>

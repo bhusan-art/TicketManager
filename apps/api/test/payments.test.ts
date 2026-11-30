@@ -84,6 +84,8 @@ describeWithDb('payments', () => {
   /** Submits as the employee, then the manager and Accounts approve. Optionally lowers line 1. */
   async function approved(cut?: number) {
     const draft = await as.employee.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
       purpose: 'Client visit',
       lines: [line(72_000), line(28_000, 'Metro')],
     });
@@ -189,7 +191,12 @@ describeWithDb('payments', () => {
   });
 
   it('refuses to pay a voucher that is not approved yet', async () => {
-    const draft = await as.employee.post('/vouchers', { purpose: 'x', lines: [line(1_000)] });
+    const draft = await as.employee.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
+      purpose: 'x',
+      lines: [line(1_000)],
+    });
     const v = (await as.employee.post(`/vouchers/${draft.body.id}/submit`, { version: 1 })).body;
     const res = await pay(as.accounts, v, { amountPaise: 1_000, reference: 'UTR1' });
     expect(res.status).toBe(409);
@@ -197,7 +204,12 @@ describeWithDb('payments', () => {
 
   it('does not let Accounts pay their own claim', async () => {
     // An Accounts user's own claim goes to the Director.
-    const draft = await as.accounts.post('/vouchers', { purpose: 'x', lines: [line(5_000)] });
+    const draft = await as.accounts.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
+      purpose: 'x',
+      lines: [line(5_000)],
+    });
     let v = (await as.accounts.post(`/vouchers/${draft.body.id}/submit`, { version: 1 })).body;
     expect(v.approvalStatus).toBe('pending_director');
     v = (await as.director.post(`/vouchers/${v.id}/approve`, { version: v.version })).body;
@@ -275,7 +287,12 @@ describeWithDb('payments', () => {
     await pay(as.accounts, b, { amountPaise: 78_000, reference: 'B1' });
     const half = await pay(as.accounts, a, { amountPaise: 40_000, reference: 'A1' });
     expect(half.status).toBe(201);
-    const pending = await as.employee.post('/vouchers', { purpose: 'x', lines: [line(9_000)] });
+    const pending = await as.employee.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
+      purpose: 'x',
+      lines: [line(9_000)],
+    });
     await as.employee.post(`/vouchers/${pending.body.id}/submit`, { version: 1 });
 
     const due = await as.accounts.get('/payments?view=due');

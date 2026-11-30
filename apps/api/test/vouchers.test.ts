@@ -74,14 +74,24 @@ describeWithDb('vouchers', () => {
   });
 
   async function draft(lines: object[] = [goodLine()], purpose = 'Client visit in Bengaluru') {
-    const res = await api().post('/vouchers', { purpose, lines });
+    const res = await api().post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
+      purpose,
+      lines,
+    });
     expect(res.status).toBe(201);
     return res.body;
   }
 
   /** A draft whose every line has a proof, ready to submit. */
   async function ready(lines: object[] = [goodLine()], as = auth) {
-    const res = await api(as).post('/vouchers', { purpose: 'Client visit', lines });
+    const res = await api(as).post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
+      purpose: 'Client visit',
+      lines,
+    });
     expect(res.status).toBe(201);
     let version = res.body.version as number;
     for (const line of res.body.lines) {
@@ -139,7 +149,11 @@ describeWithDb('vouchers', () => {
     });
 
     it('saves incomplete drafts', async () => {
-      const res = await api().post('/vouchers', { lines: [{ amountPaise: 0 }] });
+      const res = await api().post('/vouchers', {
+        expenseKind: 'office',
+        location: 'Head office',
+        lines: [{ amountPaise: 0 }],
+      });
       expect(res.status).toBe(201);
       expect(res.body.purpose).toBeNull();
     });
@@ -147,6 +161,8 @@ describeWithDb('vouchers', () => {
     it('rejects unknown and inactive categories', async () => {
       const inactive = (await t.db.select().from(categories)).find((c) => c.status === 'inactive')!;
       const res = await api().post('/vouchers', {
+        expenseKind: 'office',
+        location: 'Head office',
         lines: [{ ...goodLine(), categoryId: inactive.id }],
       });
       expect(res.status).toBe(400);

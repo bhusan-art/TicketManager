@@ -70,7 +70,12 @@ describeWithDb('approval workflow', () => {
 
   /** Creates and submits a voucher as `who`. Returns its id and current version. */
   async function submitted(who = as.employee, lines = [line(72_000), line(28_000, 'Metro')]) {
-    const draft = await who.post('/vouchers', { purpose: 'Client visit', lines });
+    const draft = await who.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
+      purpose: 'Client visit',
+      lines,
+    });
     const res = await who.post(`/vouchers/${draft.body.id}/submit`, {
       version: draft.body.version,
     });
@@ -173,6 +178,8 @@ describeWithDb('approval workflow', () => {
     const up = await as.employee.upload(`/vouchers/${v.id}/lines/${v.lines[0]!.id}/attachments`);
     expect(up.status).toBe(201);
     const edit = await as.employee.patch(`/vouchers/${v.id}`, {
+      expenseKind: 'office',
+      location: 'Head office',
       version: up.body.version,
       lines: [],
     });
@@ -232,6 +239,8 @@ describeWithDb('approval workflow', () => {
     const mine = (await as.employee.get(`/vouchers/${v.id}`)).body;
     expect(mine.can).toMatchObject({ edit: true, submit: true, delete: false, cancel: false });
     const edited = await as.employee.patch(`/vouchers/${v.id}`, {
+      expenseKind: 'office',
+      location: 'Head office',
       version: mine.version,
       purpose: 'Client visit (split)',
       lines: [{ ...line(70_000), id: v.lines[0]!.id }],

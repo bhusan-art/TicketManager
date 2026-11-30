@@ -1,13 +1,16 @@
 import {
   ATTACHMENT_TYPES,
+  EXPENSE_KIND_LABELS,
   MAX_ATTACHMENTS_PER_LINE,
   formatRupees,
   paiseToInput,
   parseRupees,
   projectLabel,
+  rupeesInWords,
   todayIso,
   voucherSubmitIssues,
   type Category,
+  type ExpenseKind,
   type LinkableAdvance,
   type Project,
   type Issue,
@@ -162,6 +165,8 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
   const [purpose, setPurpose] = useState('');
   const [advanceId, setAdvanceId] = useState('');
   const [projectId, setProjectId] = useState('');
+  const [expenseKind, setExpenseKind] = useState<ExpenseKind | ''>('');
+  const [location, setLocation] = useState('');
   const [projects, setProjects] = useState<Project[]>([]);
   const [linkable, setLinkable] = useState<LinkableAdvance[]>([]);
   const [lines, setLines] = useState<LineForm[]>(() => (id ? [] : [blankLine()]));
@@ -217,6 +222,8 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
     setPurpose(v.purpose ?? '');
     setAdvanceId(v.advance?.id ?? '');
     setProjectId(v.project?.id ?? '');
+    setExpenseKind(v.expenseKind ?? '');
+    setLocation(v.location ?? '');
     setLines(fromVoucher(v));
   }
 
@@ -267,6 +274,15 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
   }
 
   /** Saves the draft (creating it the first time). Returns the saved voucher, or null on error. */
+  /** Expense type, project and location as the API takes them. */
+  function placeFields() {
+    return {
+      expenseKind: expenseKind || null,
+      projectId: expenseKind === 'project' ? projectId || null : null,
+      location,
+    };
+  }
+
   async function save(): Promise<VoucherDetail | null> {
     setError(null);
     setFieldErrors({});
@@ -287,15 +303,15 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
         ? await apiPatch<VoucherDetail>(`/vouchers/${voucher.id}`, {
             version: voucher.version,
             purpose,
+            ...placeFields(),
             advanceId: advanceId || null,
-            projectId: projectId || null,
             lines: input,
           })
         : await apiPost<VoucherDetail>('/vouchers', {
             ...(paper ? { employeeId: claimantId } : {}),
             purpose,
+            ...placeFields(),
             advanceId: advanceId || null,
-            projectId: projectId || null,
             lines: input,
           });
       load(saved);
@@ -408,6 +424,9 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
   const total = preview.reduce((s, l) => s + l.amountPaise, 0);
   const issues: Issue[] = voucherSubmitIssues({
     purpose: purpose.trim() || null,
+    expenseKind: expenseKind || null,
+    projectId: expenseKind === 'project' ? projectId || null : null,
+    location: location.trim() || null,
     lines: preview.map((l, i) => ({
       categoryId: l.categoryId ?? null,
       expenseDate: l.expenseDate ?? null,
@@ -505,27 +524,39 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
                 autoFocus={!voucher}
               />
             </Field>
-            {(projects.length > 0 || projectId) && (
-              <Field
-                label="Project"
+            <ExpenseKindPicker
+              value={expenseKind}
+              error={err('expenseKind')}
+              onChange={setExpenseKind}
+            />
+            {expenseKind === 'project' && (
+              <ProjectPicker
+                value={projectId}
+                projects={projects}
+                closedName={voucher?.project?.name}
                 error={err('projectId')}
-                hint="The company project this expense was for. Leave it as “No project” for general expenses."
-              >
-                <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-                  <option value="">No project</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {projectLabel(p)}
-                    </option>
-                  ))}
-                  {projectId && !projects.some((p) => p.id === projectId) && (
-                    <option value={projectId}>
-                      {voucher?.project?.name ?? 'Project'} (closed)
-                    </option>
-                  )}
-                </select>
-              </Field>
+                onChange={setProjectId}
+                onAdded={(p) => {
+                  setProjects((list) =>
+                    list.some((x) => x.id === p.id)
+                      ? list
+                      : [...list, p].sort((a, b) => a.name.localeCompare(b.name)),
+                  );
+                  setProjectId(p.id);
+                }}
+              />
             )}
+            <Field
+              label="Location"
+              error={err('location')}
+              hint="Where the expense happened, e.g. Pune site or Head office, Mumbai"
+            >
+              <input
+                value={location}
+                maxLength={120}
+                onChange={(e) => setLocation(e.target.value)}
+              />
+            </Field>
             {(advances.length > 0 || advanceId) && (
               <Field
                 label="Settle against an advance"
@@ -591,7 +622,11 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
                     onChange={(e) => updateLine(line.key, { expenseDate: e.target.value })}
                   />
                 </Field>
-                <Field label="Amount (₹)" error={err(`lines.${i}.amountPaise`)} hint="Tax included">
+                <Field
+                  label="Amount (₹)"
+                  error={err(`lines.${i}.amountPaise`)}
+                  hint={amountHint(line.amount)}
+                >
                   <input
                     inputMode="decimal"
                     placeholder="0.00"
@@ -683,6 +718,12 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
             <Plus size={16} aria-hidden /> Add another expense
           </button>
 
+          <div className="card wide form-total" aria-live="polite">
+            <span className="muted">Total</span>
+            <strong>{formatRupees(total)}</strong>
+            <span className="muted small">{rupeesInWords(total)}</span>
+          </div>
+
           <StepActions>
             <button
               className="btn btn-secondary"
@@ -753,9 +794,13 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
           <div className="card wide">
             <h2>Expense summary</h2>
             <dl className="details">
+              <dt>Expense type</dt>
+              <dd>{expenseKind ? EXPENSE_KIND_LABELS[expenseKind] : '—'}</dd>
               <dt>Purpose</dt>
               <dd>{purpose || '—'}</dd>
-              {projectId && (
+              <dt>Location</dt>
+              <dd>{location || '—'}</dd>
+              {expenseKind === 'project' && projectId && (
                 <>
                   <dt>Project</dt>
                   <dd>
@@ -779,6 +824,7 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
               <dt>Total</dt>
               <dd>
                 <strong>{formatRupees(total)}</strong>
+                <div className="muted small">{rupeesInWords(total)}</div>
               </dd>
             </dl>
             <table className="table compact">
@@ -859,6 +905,154 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
   );
 }
 
+/** Under an amount: the figure in words once it is a valid amount, as on the printed voucher. */
+function amountHint(text: string) {
+  const paise = text.trim() ? parseRupees(text) : null;
+  return paise ? rupeesInWords(paise) : 'Tax included';
+}
+
+function ExpenseKindPicker({
+  value,
+  error,
+  onChange,
+}: {
+  value: ExpenseKind | '';
+  error?: string;
+  onChange: (kind: ExpenseKind) => void;
+}) {
+  return (
+    <fieldset className={`kind-pick${error ? ' has-error' : ''}`}>
+      <legend>Type of expense</legend>
+      <div className="segmented" role="radiogroup" aria-label="Type of expense">
+        {(Object.keys(EXPENSE_KIND_LABELS) as ExpenseKind[]).map((k) => (
+          <label key={k} className={value === k ? 'on' : undefined}>
+            <input
+              type="radio"
+              name="expenseKind"
+              value={k}
+              checked={value === k}
+              onChange={() => onChange(k)}
+            />
+            {EXPENSE_KIND_LABELS[k]}
+          </label>
+        ))}
+      </div>
+      {error && (
+        <span className="field-error" role="alert">
+          {error}
+        </span>
+      )}
+    </fieldset>
+  );
+}
+
+const ADD_PROJECT = '__add__';
+
+/** The project dropdown, with a way to add a project that isn't in the list yet. */
+function ProjectPicker({
+  value,
+  projects,
+  closedName,
+  error,
+  onChange,
+  onAdded,
+}: {
+  value: string;
+  projects: Project[];
+  closedName?: string;
+  error?: string;
+  onChange: (id: string) => void;
+  onAdded: (p: Project) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [addError, setAddError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+
+  async function add() {
+    setBusy(true);
+    setAddError(undefined);
+    try {
+      const p = await apiPost<Project>('/projects/suggest', { name: name.trim() });
+      onAdded(p);
+      setAdding(false);
+      setName('');
+    } catch (err) {
+      setAddError(err instanceof ApiError ? err.message : 'Could not add the project');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Field
+        label="Project"
+        error={error}
+        hint="Projects are set up by Accounts. Not in the list? Choose “Add a new project”."
+      >
+        <select
+          value={adding ? ADD_PROJECT : value}
+          onChange={(e) => {
+            if (e.target.value === ADD_PROJECT) {
+              setAdding(true);
+            } else {
+              setAdding(false);
+              onChange(e.target.value);
+            }
+          }}
+        >
+          <option value="">Choose a project…</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {projectLabel(p)}
+            </option>
+          ))}
+          {value && !projects.some((p) => p.id === value) && (
+            <option value={value}>{closedName ?? 'Project'} (closed)</option>
+          )}
+          <option value={ADD_PROJECT}>＋ Add a new project…</option>
+        </select>
+      </Field>
+      {adding && (
+        <div className="add-project">
+          <Field
+            label="New project name"
+            error={addError}
+            hint="Accounts will see that you added it and can tidy up the name."
+          >
+            <input
+              value={name}
+              maxLength={100}
+              autoFocus
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (name.trim().length >= 2) void add();
+                }
+              }}
+            />
+          </Field>
+          <div className="add-project-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy || name.trim().length < 2}
+              onClick={() => void add()}
+            >
+              Add project
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setAdding(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function StepActions({ children }: { children: ReactNode }) {
   return <div className="step-actions">{children}</div>;
 }
@@ -870,6 +1064,8 @@ function describePath(path: string) {
   if (path === 'purpose') return 'Purpose';
   if (path === 'advanceId') return 'Advance';
   if (path === 'projectId') return 'Project';
+  if (path === 'expenseKind') return 'Expense type';
+  if (path === 'location') return 'Location';
   return 'Voucher';
 }
 

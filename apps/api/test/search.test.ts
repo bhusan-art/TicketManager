@@ -49,6 +49,8 @@ describeWithDb('search', () => {
 
   async function claim(purpose: string, send: boolean) {
     const res = await post(rahul, '/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
       purpose,
       lines: [
         { categoryId: travel, expenseDate: todayIso(), description: 'Cab', amountPaise: 45_000 },
