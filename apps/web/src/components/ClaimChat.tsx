@@ -15,6 +15,7 @@ import { MessagesSquare, Send } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useUser } from '../auth/AuthContext';
 import { ApiError, apiGet, apiPost } from '../lib/api';
+import { notificationsChanged } from '../lib/notifications';
 import { FormError } from './forms';
 
 /** How often an open chat checks for new messages, in ms. */
@@ -48,7 +49,16 @@ function position(list: ChatMessage[], i: number): MessageModel['position'] {
  * appears once the claim is submitted, and checks for new messages while it is on screen.
  * `path` is /vouchers/:id or /advances/:id.
  */
-export function ClaimChat({ path, label = 'claim' }: { path: string; label?: string }) {
+export function ClaimChat({
+  path,
+  label = 'claim',
+  compact = false,
+}: {
+  path: string;
+  label?: string;
+  /** Inside the corner chat panel: no card or heading, and it fills the panel. */
+  compact?: boolean;
+}) {
   const user = useUser();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [canPost, setCanPost] = useState(false);
@@ -80,6 +90,7 @@ export function ClaimChat({ path, label = 'claim' }: { path: string; label?: str
         );
         if (!active) return;
         setCanPost(t.canPost);
+        if (t.messages.length > 0) notificationsChanged();
         add(t.messages);
         setLoaded(true);
       } catch {
@@ -111,18 +122,21 @@ export function ClaimChat({ path, label = 'claim' }: { path: string; label?: str
     }
   }
 
+  if (compact && !loaded) return <p className="muted chat-dock-note">Loading…</p>;
   if (!loaded || !canPost) return null;
 
   return (
-    <section className="card wide claim-chat" aria-label="Chat">
-      <div className="claim-chat-head">
-        <h2>
-          <MessagesSquare size={18} aria-hidden /> Chat
-        </h2>
-        <span className="muted small">
-          Ask or answer questions about this {label}. Everyone working on it can read along.
-        </span>
-      </div>
+    <section className={compact ? 'claim-chat compact' : 'card wide claim-chat'} aria-label="Chat">
+      {!compact && (
+        <div className="claim-chat-head">
+          <h2>
+            <MessagesSquare size={18} aria-hidden /> Chat
+          </h2>
+          <span className="muted small">
+            Ask or answer questions about this {label}. Everyone working on it can read along.
+          </span>
+        </div>
+      )}
       <div className="claim-chat-list">
         <MessageList autoScrollToBottomOnMount autoScrollToBottom scrollBehavior="auto">
           {messages.length === 0 && (

@@ -32,6 +32,7 @@ import { useUnreadCount } from '../lib/notifications';
 import { useInstallPrompt } from '../lib/install';
 import { useOnline, usePhone } from '../lib/media';
 import { initials } from '../lib/initials';
+import { ChatDock } from './ChatDock';
 import { GlobalSearch } from './GlobalSearch';
 import { ThemeToggle } from './ThemeToggle';
 import { useTableLabels } from '../lib/tableLabels';
@@ -320,6 +321,7 @@ export function Layout() {
           </button>
         </nav>
       )}
+      <ChatDock key={user.activeRole} />
     </div>
   );
 }

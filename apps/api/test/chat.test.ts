@@ -125,4 +125,46 @@ describeWithDb('chat on a claim or advance', () => {
     expect(thread.messages).toHaveLength(1);
     await as(other).get(`/advances/${a.id}/chat`).expect(404);
   });
+
+  it('lists conversations for the chat panel, with unread ones first', async () => {
+    const draft = await draftClaim();
+    // Drafts never appear.
+    expect((await as(rahul).get('/chats')).body.conversations).toHaveLength(0);
+
+    const v = (await as(rahul).post(`/vouchers/${draft.id}/submit`, { version: 1 })).body;
+    // The employee sees their submitted claim and can start a chat; the manager sees it waiting.
+    const mine = (await as(rahul).get('/chats')).body;
+    expect(mine.conversations).toEqual([
+      expect.objectContaining({
+        kind: 'voucher',
+        id: v.id,
+        number: v.number,
+        purpose: 'Pune trip',
+        employee: expect.objectContaining({ name: 'Rahul Das' }),
+        lastMessage: null,
+        unread: false,
+      }),
+    ]);
+    expect(
+      (await as(amit).get('/chats')).body.conversations.map((c: { id: string }) => c.id),
+    ).toEqual([v.id]);
+    // Not waiting on Accounts yet, and nobody wrote: Neha's panel is empty. Outsiders see nothing.
+    expect((await as(neha).get('/chats')).body.conversations).toHaveLength(0);
+    expect((await as(other).get('/chats')).body.conversations).toHaveLength(0);
+
+    await as(amit).post(`/vouchers/${v.id}/chat`, { body: 'Which client?' }).expect(201);
+    const after = (await as(rahul).get('/chats')).body;
+    expect(after.unread).toBe(1);
+    expect(after.conversations[0]).toMatchObject({
+      id: v.id,
+      unread: true,
+      lastMessage: { body: 'Which client?', author: { name: 'Amit Verma' } },
+    });
+    expect((await as(rahul).get('/chats/unread-count')).body).toEqual({ unread: 1 });
+
+    // Opening the chat reads it.
+    await as(rahul).get(`/vouchers/${v.id}/chat`).expect(200);
+    expect((await as(rahul).get('/chats/unread-count')).body).toEqual({ unread: 0 });
+    expect((await as(rahul).get('/chats')).body.conversations[0].unread).toBe(false);
+  });
 });

@@ -36,3 +36,28 @@ export const chatQuerySchema = z.object({
   /** Only messages newer than this id, for polling. */
   after: z.coerce.number().int().min(0).optional(),
 });
+
+/** One claim or advance in the chat panel: who it belongs to and the latest message on it. */
+export interface ChatConversation {
+  kind: 'voucher' | 'advance';
+  id: string;
+  /** EXP-2026-00001 or ADV-2026-00001. */
+  number: string | null;
+  purpose: string | null;
+  employee: Ref;
+  lastMessage: { body: string; author: Ref; createdAt: string } | null;
+  /** True while the reader has an unread chat notification on it. */
+  unread: boolean;
+  /** The latest message, or when it was submitted if nobody has written yet. */
+  activityAt: string;
+}
+
+/** The chat panel's list, most recent conversation first. */
+export interface ChatInbox {
+  conversations: ChatConversation[];
+  /** How many conversations have unread messages. */
+  unread: number;
+}
+
+/** How many conversations the chat panel lists at most. */
+export const CHAT_INBOX_LIMIT = 40;
