@@ -1688,3 +1688,215 @@ h2 {
 .form-total .small {
   flex-basis: 100%;
 }
+
+/* ---- Corner chat: a round button on every page that opens a small chat panel ---- */
+.chat-dock-button {
+  position: fixed;
+  right: 1.25rem;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  z-index: 40;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--on-primary);
+  background: var(--grad);
+  box-shadow: var(--glow), var(--shadow-lg);
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+.chat-dock-button:hover {
+  transform: translateY(-2px) scale(1.04);
+}
+.chat-dock-button:focus-visible {
+  outline: 3px solid var(--primary-border);
+  outline-offset: 3px;
+}
+.chat-dock-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 1.3rem;
+  height: 1.3rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--danger);
+  border: 2px solid var(--surface);
+}
+.chat-dock-panel {
+  position: fixed;
+  right: 1.25rem;
+  bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  z-index: 40;
+  width: 380px;
+  height: min(560px, calc(100vh - 8rem));
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: chat-dock-in 0.16s ease-out;
+}
+@keyframes chat-dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+.chat-dock-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.chat-dock-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chat-dock-title strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.chat-dock-title .small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-dock-note {
+  padding: 1.5rem 1.25rem;
+  text-align: center;
+  margin: 0;
+}
+.chat-dock-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.35rem;
+  overflow-y: auto;
+  flex: 1;
+}
+.chat-dock-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.6rem 0.65rem;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.chat-dock-item:hover,
+.chat-dock-item:focus-visible {
+  background: var(--primary-softer);
+  outline: none;
+}
+.chat-dock-avatar {
+  flex-shrink: 0;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--primary-dark);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+}
+.chat-dock-avatar.advance {
+  color: var(--accent-2);
+  background: var(--violet-soft);
+  border-color: var(--violet-border);
+}
+.chat-dock-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+}
+.chat-dock-item-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.chat-dock-item-sub,
+.chat-dock-item-last {
+  font-size: 0.82rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-dock-item.unread .chat-dock-item-last {
+  color: var(--text);
+  font-weight: 600;
+}
+.chat-dock-dot {
+  flex-shrink: 0;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.chat-dock-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.6rem;
+}
+.claim-chat.compact {
+  flex: 1;
+  min-height: 0;
+  gap: 0.5rem;
+}
+.claim-chat.compact .claim-chat-list {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.claim-chat.compact .claim-chat-compose textarea {
+  resize: none;
+}
+@media (max-width: 720px) {
+  .chat-dock-button {
+    right: 1rem;
+    bottom: calc(4.9rem + env(safe-area-inset-bottom));
+    width: 3.1rem;
+    height: 3.1rem;
+  }
+  .chat-dock-panel {
+    inset: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(4.6rem + env(safe-area-inset-bottom));
+    width: auto;
+    height: auto;
+  }
+  /* The open panel covers the button's spot; its own close button takes over. */
+  .chat-dock-button.open {
+    display: none;
+  }
+}
+/* Room under the last row so the chat button never hides it. */
+@media (min-width: 721px) {
+  .content {
+    padding-bottom: 6rem;
+  }
+}
