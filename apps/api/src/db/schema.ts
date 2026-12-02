@@ -267,8 +267,6 @@ export const vouchers = pgTable(
     location: text('location'),
     /** The voucher's "Particulars" line; when empty the voucher lists the line descriptions. */
     particulars: text('particulars'),
-    /** The voucher's "To": who is paid. Empty means the employee. */
-    payee: text('payee'),
     /** The voucher's "Cash/Cheque": how the employee wants to be paid, until Accounts pays. */
     preferredPaymentMode: text('preferred_payment_mode', { enum: PAYMENT_MODES }),
     approvalStatus: text('approval_status', { enum: APPROVAL_STATUSES }).notNull().default('draft'),

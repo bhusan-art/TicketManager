@@ -115,59 +115,97 @@ export function AdvanceForm() {
           </p>
         </div>
       </div>
-      <form className="card wide form-grid" onSubmit={(e) => void save(e, true)} noValidate>
-        <FormError message={error} />
-        <Field label="Purpose" error={fieldErrors.purpose} hint="e.g. Site visit to Pune, 3 days">
-          <input
-            value={purpose}
-            maxLength={200}
-            onChange={(e) => setPurpose(e.target.value)}
-            autoFocus
-          />
-        </Field>
-        <Field
-          label="Amount (₹)"
-          error={
-            fieldErrors.requestedPaise ??
-            (overLimit ? `Advances are limited to ${formatRupees(limit!)}` : undefined)
-          }
-          hint={limit !== null ? `Up to ${formatRupees(limit)}` : undefined}
-        >
-          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        </Field>
-        <Field
-          label="When will you spend it?"
-          error={fieldErrors.expectedDate}
-          hint="The expected expense date"
-        >
-          <input
-            type="date"
-            value={expectedDate}
-            onChange={(e) => setExpectedDate(e.target.value)}
-          />
-        </Field>
-        <Field label="Details" error={fieldErrors.notes} hint="Optional: travel plan, estimate">
-          <textarea
-            rows={3}
-            maxLength={1000}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-          />
-        </Field>
-        <div className="actions">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={busy}
-            onClick={(e) => void save(e, false)}
+      <div className="page-split">
+        <form className="card wide form-grid" onSubmit={(e) => void save(e, true)} noValidate>
+          <FormError message={error} />
+          <Field label="Purpose" error={fieldErrors.purpose} hint="e.g. Site visit to Pune, 3 days">
+            <input
+              value={purpose}
+              maxLength={200}
+              onChange={(e) => setPurpose(e.target.value)}
+              autoFocus
+            />
+          </Field>
+          <Field
+            label="Amount (₹)"
+            error={
+              fieldErrors.requestedPaise ??
+              (overLimit ? `Advances are limited to ${formatRupees(limit!)}` : undefined)
+            }
+            hint={limit !== null ? `Up to ${formatRupees(limit)}` : undefined}
           >
-            Save draft
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={busy || overLimit}>
-            {advance?.status === 'returned' ? 'Resubmit' : 'Submit request'}
-          </button>
-        </div>
-      </form>
+            <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </Field>
+          <Field
+            label="When will you spend it?"
+            error={fieldErrors.expectedDate}
+            hint="The expected expense date"
+          >
+            <input
+              type="date"
+              value={expectedDate}
+              onChange={(e) => setExpectedDate(e.target.value)}
+            />
+          </Field>
+          <Field label="Details" error={fieldErrors.notes} hint="Optional: travel plan, estimate">
+            <textarea
+              rows={3}
+              maxLength={1000}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </Field>
+          <div className="actions">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={busy}
+              onClick={(e) => void save(e, false)}
+            >
+              Save draft
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={busy || overLimit}>
+              {advance?.status === 'returned' ? 'Resubmit' : 'Submit request'}
+            </button>
+          </div>
+        </form>
+        <aside className="page-side">
+          <section className="panel">
+            <header className="panel-head">
+              <div>
+                <h2>How an advance works</h2>
+                <p className="muted small">From request to settled</p>
+              </div>
+            </header>
+            <ol className="how-steps">
+              <li>
+                <strong>Request</strong>
+                <span className="muted small">Say what it is for, how much and when.</span>
+              </li>
+              <li>
+                <strong>Approval</strong>
+                <span className="muted small">Your manager, then Accounts, approve it.</span>
+              </li>
+              <li>
+                <strong>Paid out</strong>
+                <span className="muted small">Accounts pays it and records the payout here.</span>
+              </li>
+              <li>
+                <strong>Settle</strong>
+                <span className="muted small">
+                  Tag your expense claims to it within 30 days and return anything unused.
+                </span>
+              </li>
+            </ol>
+            {limit !== null && (
+              <p className="muted small">
+                The largest advance is {formatRupees(limit)}. You can have one open advance at a
+                time.
+              </p>
+            )}
+          </section>
+        </aside>
+      </div>
     </section>
   );
 }

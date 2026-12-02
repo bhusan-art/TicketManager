@@ -125,7 +125,6 @@ function kindAndPlace(input: {
   projectId?: string | null;
   location?: string | null;
   particulars?: string | null;
-  payee?: string | null;
   preferredPaymentMode?: PaymentMode | null;
 }) {
   const expenseKind = input.expenseKind ?? null;
@@ -134,7 +133,6 @@ function kindAndPlace(input: {
     projectId: expenseKind === 'office' ? null : (input.projectId ?? null),
     location: input.location ?? null,
     particulars: input.particulars ?? null,
-    payee: input.payee ?? null,
     preferredPaymentMode: input.preferredPaymentMode ?? null,
   };
 }

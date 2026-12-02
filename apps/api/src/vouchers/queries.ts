@@ -139,7 +139,6 @@ export async function getVoucherDetail(
     expenseKind: v.expenseKind,
     location: v.location,
     particulars: v.particulars,
-    payee: v.payee,
     preferredPaymentMode: v.preferredPaymentMode,
     project:
       v.projectId && row.projectName

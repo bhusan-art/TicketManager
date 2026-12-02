@@ -172,7 +172,6 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
   const [expenseKind, setExpenseKind] = useState<ExpenseKind | ''>('');
   const [location, setLocation] = useState('');
   const [particulars, setParticulars] = useState('');
-  const [payee, setPayee] = useState('');
   const [payMode, setPayMode] = useState<PaymentMode | ''>('');
   const [projects, setProjects] = useState<Project[]>([]);
   const [linkable, setLinkable] = useState<LinkableAdvance[]>([]);
@@ -188,7 +187,7 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
   // Someone else's claim (a paper claim): their advances aren't the caller's to choose.
   const forSomeoneElse = paper || (!!voucher && voucher.employee.id !== user.id);
   const advances = forSomeoneElse ? [] : linkable;
-  /** Who the voucher's "To" names when "Pay to" is left empty. */
+  /** The voucher's "To" and "Prepared By": always the employee whose claim it is. */
   const claimantName =
     voucher?.employee.name ??
     (paper ? (claimants.find((c) => c.id === claimantId)?.name ?? '') : user.name);
@@ -236,7 +235,6 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
     setExpenseKind(v.expenseKind ?? '');
     setLocation(v.location ?? '');
     setParticulars(v.particulars ?? '');
-    setPayee(v.payee ?? '');
     setPayMode(v.preferredPaymentMode ?? '');
     setLines(fromVoucher(v));
   }
@@ -295,7 +293,6 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
       projectId: expenseKind === 'project' ? projectId || null : null,
       location,
       particulars,
-      payee,
       preferredPaymentMode: payMode || null,
     };
   }
@@ -626,18 +623,6 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
                 />
               </Field>
               <Field
-                label="Pay to"
-                error={err('payee')}
-                hint="The voucher's “To”. Leave empty to be paid yourself."
-              >
-                <input
-                  value={payee}
-                  maxLength={120}
-                  placeholder={claimantName}
-                  onChange={(e) => setPayee(e.target.value)}
-                />
-              </Field>
-              <Field
                 label="Cash / Cheque"
                 error={err('preferredPaymentMode')}
                 hint="How you would like to be paid. Accounts' actual payment replaces this once made."
@@ -902,8 +887,8 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
               <dd>{location || '—'}</dd>
               <dt>Particulars</dt>
               <dd>{particulars || 'Each expense’s description'}</dd>
-              <dt>Pay to</dt>
-              <dd>{payee || claimantName}</dd>
+              <dt>To</dt>
+              <dd>{claimantName}</dd>
               <dt>Cash / Cheque</dt>
               <dd>{payMode ? PAYMENT_MODE_LABELS[payMode] : 'No preference'}</dd>
               {expenseKind === 'project' && projectId && (
@@ -1174,7 +1159,6 @@ function describePath(path: string) {
   if (path === 'expenseKind') return 'Expense type';
   if (path === 'location') return 'Location';
   if (path === 'particulars') return 'Particulars';
-  if (path === 'payee') return 'Pay to';
   return 'Voucher';
 }
 

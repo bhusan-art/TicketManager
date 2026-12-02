@@ -66,34 +66,36 @@ export function Settings() {
           <p className="muted">Company-wide policies.</p>
         </div>
       </div>
-      <form className="card form-grid" onSubmit={save} noValidate>
-        <h2>Advances</h2>
-        {notice && (
-          <div className="notice" role="status">
-            {notice}
+      <div className="card-grid">
+        <form className="card form-grid" onSubmit={save} noValidate>
+          <h2>Advances</h2>
+          {notice && (
+            <div className="notice" role="status">
+              {notice}
+            </div>
+          )}
+          <FormError message={error} />
+          <Field
+            label="Largest advance (₹)"
+            error={fieldError}
+            hint="Leave empty for no limit. Each person can have one active advance, settled within 30 days of the expected expense date."
+          >
+            <input
+              inputMode="decimal"
+              value={limit}
+              disabled={!current}
+              onChange={(e) => setLimit(e.target.value)}
+            />
+          </Field>
+          <div className="actions">
+            <button type="submit" className="btn btn-primary" disabled={busy || !current}>
+              Save
+            </button>
           </div>
-        )}
-        <FormError message={error} />
-        <Field
-          label="Largest advance (₹)"
-          error={fieldError}
-          hint="Leave empty for no limit. Each person can have one active advance, settled within 30 days of the expected expense date."
-        >
-          <input
-            inputMode="decimal"
-            value={limit}
-            disabled={!current}
-            onChange={(e) => setLimit(e.target.value)}
-          />
-        </Field>
-        <div className="actions">
-          <button type="submit" className="btn btn-primary" disabled={busy || !current}>
-            Save
-          </button>
-        </div>
-      </form>
-      <VoucherLogoForm />
-      <NotificationSettingsForm />
+        </form>
+        <VoucherLogoForm />
+        <NotificationSettingsForm />
+      </div>
     </section>
   );
 }
@@ -195,6 +197,13 @@ function VoucherLogoForm() {
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
+  // Opened from a voucher's "Change logo" link: bring this card into view.
+  useEffect(() => {
+    if (logo && window.location.hash === '#voucher-logo') {
+      document.getElementById('voucher-logo')?.scrollIntoView?.({ block: 'center' });
+    }
+  }, [logo]);
+
   useEffect(() => {
     apiGet<VoucherLogoInfo>('/voucher-logo/info').then(setLogo, (e: unknown) =>
       setError(e instanceof ApiError ? e.message : 'Could not load the logo'),
@@ -236,7 +245,7 @@ function VoucherLogoForm() {
   }
 
   return (
-    <div className="card form-grid">
+    <div className="card form-grid" id="voucher-logo">
       <h2>Record Voucher logo</h2>
       {notice && (
         <div className="notice" role="status">

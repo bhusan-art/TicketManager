@@ -196,8 +196,6 @@ export const createVoucherSchema = z.object({
   location: optionalText(120),
   /** The voucher's "Particulars". Empty: the voucher lists the line descriptions. */
   particulars: optionalText(300),
-  /** The voucher's "To": who is paid. Empty: the employee. */
-  payee: optionalText(120),
   /** The voucher's "Cash/Cheque": how the employee would like to be paid. */
   preferredPaymentMode: z.enum(PREFERRED_PAYMENT_MODES).nullable().optional(),
   /** An open advance of the employee's that this claim settles. */
@@ -300,8 +298,6 @@ export interface VoucherDetail {
   location: string | null;
   /** The voucher's "Particulars", as the employee wrote them. */
   particulars: string | null;
-  /** The voucher's "To", when someone other than the employee is paid. */
-  payee: string | null;
   /** How the employee would like to be paid. Accounts' actual payment wins once made. */
   preferredPaymentMode: PaymentMode | null;
   /** The project the expense was for. */

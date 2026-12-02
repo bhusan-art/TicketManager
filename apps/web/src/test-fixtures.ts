@@ -34,7 +34,6 @@ export const voucher = (over: Partial<VoucherDetail> = {}): VoucherDetail => ({
   expenseKind: 'office',
   location: 'Head office',
   particulars: null,
-  payee: null,
   preferredPaymentMode: null,
   project: null,
   manager: null,

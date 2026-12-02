@@ -1,5 +1,5 @@
 {
-  "id": "ea2fef11-888f-4e09-97ce-cbba37401bb7",
+  "id": "e765fc61-0be8-4af5-b304-e771f7e88419",
   "prevId": "aa978e44-74ab-423b-a3e4-56cedcfdb18b",
   "version": "7",
   "dialect": "postgresql",
@@ -2908,12 +2908,6 @@
         },
         "particulars": {
           "name": "particulars",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "payee": {
-          "name": "payee",
           "type": "text",
           "primaryKey": false,
           "notNull": false

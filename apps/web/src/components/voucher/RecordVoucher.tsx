@@ -7,6 +7,8 @@ import {
   type VoucherDetail,
 } from '@ticketmanager/shared';
 import { useState } from 'react';
+import { Link } from 'react-router';
+import { useAuth } from '../../auth/AuthContext';
 
 /**
  * The claim drawn as the company's paper "Record Voucher", the same layout as the PDF:
@@ -15,6 +17,7 @@ import { useState } from 'react';
  */
 export function RecordVoucher({ voucher }: { voucher: VoucherDetail }) {
   const rv = recordVoucherView(voucher);
+  const { user } = useAuth();
   const split = (paise: number) => {
     const [rupees, ps] = formatAmount(paise).split('.');
     return [rupees ?? '0', ps ?? '00'] as const;
@@ -25,7 +28,14 @@ export function RecordVoucher({ voucher }: { voucher: VoucherDetail }) {
   return (
     <article className="record-voucher" aria-label={`Record Voucher ${rv.number}`}>
       <header className="rv-head">
-        <VoucherLogo />
+        <div className="rv-logo-cell">
+          <VoucherLogo />
+          {user?.activeRole === 'admin' && (
+            <Link className="rv-logo-change" to="/admin/settings#voucher-logo">
+              Change logo
+            </Link>
+          )}
+        </div>
         <div className="rv-title">
           <h2>RECORD VOUCHER</h2>
           <span>

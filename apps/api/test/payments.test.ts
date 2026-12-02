@@ -3,10 +3,8 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { categories, departments, projects } from '../src/db/schema.js';
-import { lastMonths } from '../src/reports/routes.js';
-import { paymentText, recordVoucherView, signatories } from '@ticketmanager/shared';
 import { getAccountsDashboard, lastMonths } from '../src/reports/routes.js';
-import { paymentText, signatories } from '@ticketmanager/shared';
+import { paymentText, recordVoucherView, signatories } from '@ticketmanager/shared';
 import { writeFileSync } from 'node:fs';
 import { bearer, describeWithDb, makeUser, signIn, testServices, useTestDb } from './helpers.js';
 
@@ -466,7 +464,8 @@ describeWithDb('payments', () => {
     });
     expect(signatories(detail)).toMatchObject({
       prepared: { name: 'Rahul Das' },
-      checked: { name: 'Amit Verma' },
+      // Checked and Approved By are Accounts: who approved it, and who paid it.
+      checked: { name: 'Neha Joshi' },
       approved: { name: 'Neha Joshi' },
     });
 
@@ -483,26 +482,24 @@ describeWithDb('payments', () => {
     if (process.env.PDF_OUT) writeFileSync(`${process.env.PDF_OUT}/record-voucher.pdf`, res.body);
   });
 
-  it('prints the Particulars, To and Cash/Cheque the employee entered', async () => {
+  it('prints the Particulars and Cash/Cheque the employee entered, To is the employee', async () => {
     const draft = await as.employee.post('/vouchers', {
       expenseKind: 'office',
       location: 'Head office',
       purpose: 'Printer repair',
       particulars: 'Printer toner and service',
-      payee: 'Sai Computers',
       preferredPaymentMode: 'cheque',
       lines: [line(10_000, 'Toner')],
     });
     expect(draft.status).toBe(201);
     expect(draft.body).toMatchObject({
       particulars: 'Printer toner and service',
-      payee: 'Sai Computers',
       preferredPaymentMode: 'cheque',
     });
     let rv = recordVoucherView(draft.body);
     expect(rv).toMatchObject({
       particulars: 'Printer toner and service',
-      payee: 'Sai Computers',
+      payee: 'Rahul Das (E-101)',
       payment: { mode: 'Cheque', detail: '' },
       amounts: [{ name: 'Travel', paise: 10_000 }],
     });
@@ -514,14 +511,12 @@ describeWithDb('payments', () => {
       location: 'Head office',
       purpose: 'Printer repair',
       particulars: '',
-      payee: '',
       preferredPaymentMode: null,
       lines: [line(10_000, 'Toner')],
     });
     expect(cleared.status).toBe(200);
     rv = recordVoucherView(cleared.body);
     expect(rv.particulars).toBe('Toner');
-    expect(rv.payee).toBe('Rahul Das (E-101)');
     expect(rv.payment.mode).toBe('');
   });
 
