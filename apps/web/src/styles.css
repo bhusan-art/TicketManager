@@ -2352,6 +2352,8 @@ tr.reversed td.num {
     justify-content: space-between;
     align-items: baseline;
   }
+}
+
 /* Webcam window for photographing a bill on a computer */
 .webcam-backdrop {
   position: fixed;
