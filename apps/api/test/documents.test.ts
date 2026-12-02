@@ -278,12 +278,23 @@ describeWithDb('document centre and audit log', () => {
 
   it('fails an export cleanly when the requester lost the role meanwhile', async () => {
     await submitted();
-    const res = await as.accounts.post('/exports', { filters: {} });
+    // Hold the build back until the role is gone, so the export can't finish first.
+    const runner = ctx.services.exports;
+    const schedule = runner.schedule;
+    const held: string[] = [];
+    runner.schedule = (id) => held.push(id);
+    let res;
+    try {
+      res = await as.accounts.post('/exports', { filters: {} });
+    } finally {
+      runner.schedule = schedule;
+    }
     await t.db
       .update(users)
       .set({ roles: ['employee'] })
       .where(eq(users.id, ids.accounts));
-    await ctx.services.exports.idle();
+    held.forEach((id) => runner.schedule(id));
+    await runner.idle();
     const [job] = await t.db.select().from(exportJobs).where(eq(exportJobs.id, res.body.id));
     expect(job).toMatchObject({ status: 'failed', fileId: null });
     expect(job!.error).toContain('can no longer export');
