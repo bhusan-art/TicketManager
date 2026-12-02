@@ -82,7 +82,7 @@ export function permissions(caller: Caller, v: WorkflowVoucher): VoucherPermissi
     edit: editable,
     submit: editable,
     cancel: owner && CANCELLABLE_STATUSES.includes(v.approvalStatus) && !v.accountsReviewStartedAt,
-    delete: (owner || keyer) && v.approvalStatus === 'draft' && !v.number,
+    delete: (owner || keyer) && v.approvalStatus === 'draft' && !v.submittedAt,
     approve: approver,
     query: approver,
     return: approver,

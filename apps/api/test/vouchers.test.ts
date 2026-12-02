@@ -103,7 +103,7 @@ describeWithDb('vouchers', () => {
       expect(up.status).toBe(201);
       version = up.body.version;
     }
-    return { id: res.body.id as string, version };
+    return { id: res.body.id as string, number: res.body.number as string, version };
   }
 
   describe('categories', () => {
@@ -133,10 +133,10 @@ describeWithDb('vouchers', () => {
   });
 
   describe('drafts', () => {
-    it('creates a draft with lines and a total, and no number yet', async () => {
+    it('creates a draft with lines, a total and its own number straight away', async () => {
       const v = await draft([goodLine(), gstLine()]);
       expect(v).toMatchObject({
-        number: null,
+        number: expect.stringMatching(/^EXP-\d{4}-00001$/),
         approvalStatus: 'draft',
         paymentStatus: 'not_due',
         totalPaise: 190_000,
@@ -214,6 +214,20 @@ describeWithDb('vouchers', () => {
         lines: [{ ...goodLine(), id: a.lines[0].id }],
       });
       expect(res.status).toBe(400);
+    });
+
+    it('numbers each new draft in turn, and a numbered draft can still be deleted', async () => {
+      const a = await draft();
+      const b = await draft();
+      expect(a.number).toBe(`EXP-${year}-00001`);
+      expect(b.number).toBe(`EXP-${year}-00002`);
+      expect(a.can.delete).toBe(true);
+      expect((await api().delete(`/vouchers/${a.id}`)).status).toBe(204);
+      // Submitting keeps the number the draft already had.
+      const c = await ready();
+      expect(c.number).toBe(`EXP-${year}-00003`);
+      const sent = await api().post(`/vouchers/${c.id}/submit`, { version: c.version });
+      expect(sent.body.number).toBe(`EXP-${year}-00003`);
     });
 
     it('deletes a draft and its files', async () => {
@@ -464,7 +478,9 @@ describeWithDb('vouchers', () => {
 
       expect((await api().get('/vouchers?status=draft')).body.data[0].purpose).toBe('Stationery');
       expect((await api().get('/vouchers?status=pending')).body.meta.total).toBe(1);
-      expect((await api().get(`/vouchers?search=EXP-${year}`)).body.meta.total).toBe(1);
+      // Drafts have numbers too, so both are found by number.
+      expect((await api().get(`/vouchers?search=EXP-${year}`)).body.meta.total).toBe(2);
+      expect((await api().get(`/vouchers?search=EXP-${year}-00001`)).body.meta.total).toBe(1);
       expect((await api().get('/vouchers?search=station')).body.meta.total).toBe(1);
       expect((await api().get('/vouchers/counts')).body).toEqual({
         all: 2,
@@ -490,7 +506,8 @@ describeWithDb('vouchers', () => {
       const v = await draft();
       const res = await api().get(`/vouchers/${v.id}/pdf`).buffer(true).parse(binary);
       expect(res.status).toBe(200);
-      expect(res.headers['content-disposition']).toContain('draft-voucher.pdf');
+      // Drafts carry their number too; the PDF itself is stamped DRAFT.
+      expect(res.headers['content-disposition']).toContain(`${v.number}.pdf`);
     });
   });
 

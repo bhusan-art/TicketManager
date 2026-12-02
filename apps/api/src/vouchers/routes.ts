@@ -337,6 +337,8 @@ export function vouchersRouter({ db }: Services) {
       const [voucher] = await tx
         .insert(vouchers)
         .values({
+          // Every claim gets its number as soon as it is saved, drafts included.
+          number: await nextDocumentNumber(tx, 'EXP'),
           employeeId,
           enteredById: paper ? req.auth!.userId : null,
           advanceId: input.advanceId ?? null,
