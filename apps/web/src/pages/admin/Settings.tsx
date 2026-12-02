@@ -64,33 +64,35 @@ export function Settings() {
           <p className="muted">Company-wide policies.</p>
         </div>
       </div>
-      <form className="card form-grid" onSubmit={save} noValidate>
-        <h2>Advances</h2>
-        {notice && (
-          <div className="notice" role="status">
-            {notice}
+      <div className="card-grid">
+        <form className="card form-grid" onSubmit={save} noValidate>
+          <h2>Advances</h2>
+          {notice && (
+            <div className="notice" role="status">
+              {notice}
+            </div>
+          )}
+          <FormError message={error} />
+          <Field
+            label="Largest advance (₹)"
+            error={fieldError}
+            hint="Leave empty for no limit. Each person can have one active advance, settled within 30 days of the expected expense date."
+          >
+            <input
+              inputMode="decimal"
+              value={limit}
+              disabled={!current}
+              onChange={(e) => setLimit(e.target.value)}
+            />
+          </Field>
+          <div className="actions">
+            <button type="submit" className="btn btn-primary" disabled={busy || !current}>
+              Save
+            </button>
           </div>
-        )}
-        <FormError message={error} />
-        <Field
-          label="Largest advance (₹)"
-          error={fieldError}
-          hint="Leave empty for no limit. Each person can have one active advance, settled within 30 days of the expected expense date."
-        >
-          <input
-            inputMode="decimal"
-            value={limit}
-            disabled={!current}
-            onChange={(e) => setLimit(e.target.value)}
-          />
-        </Field>
-        <div className="actions">
-          <button type="submit" className="btn btn-primary" disabled={busy || !current}>
-            Save
-          </button>
-        </div>
-      </form>
-      <NotificationSettingsForm />
+        </form>
+        <NotificationSettingsForm />
+      </div>
     </section>
   );
 }

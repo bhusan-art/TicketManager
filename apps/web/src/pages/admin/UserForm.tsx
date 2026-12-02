@@ -154,7 +154,7 @@ export function UserForm() {
         ← Users
       </Link>
       <h1>{editing ? `Edit ${original?.name ?? 'user'}` : 'Add user'}</h1>
-      <form onSubmit={onSubmit} noValidate className="card form-grid">
+      <form onSubmit={onSubmit} noValidate className="card form-grid cols-auto">
         <FormError message={error} />
         {notice && <p className="notice">{notice}</p>}
         <Field label="Full name" error={fieldErrors.name}>

@@ -227,232 +227,238 @@ export function VoucherDetails() {
       )}
       <FormError message={error} />
 
-      {v.enteredBy && (
-        <div className="card wide callout">
-          <strong>Paper claim</strong>
-          <span className="muted small">
-            {v.enteredBy.name} typed this in from {v.employee.name}&apos;s paper form.
-            {v.approvalStatus === 'draft' && v.can.submit
-              ? ' Attach the scanned form and bills, then submit it.'
-              : ''}
-          </span>
-        </div>
-      )}
-      {v.approvalStatus === 'returned' && lastStep?.type === 'returned' && (
-        <div className="card wide callout warn">
-          <strong>{lastStep.actor?.name ?? 'An approver'} returned this voucher for changes</strong>
-          <blockquote className="event-message returned">{lastStep.message}</blockquote>
-          {v.can.edit && (
-            <span className="muted small">
-              Edit it and resubmit. It goes through approval again.
-            </span>
+      <div className="page-split">
+        <div className="page-main">
+          {v.enteredBy && (
+            <div className="card wide callout">
+              <strong>Paper claim</strong>
+              <span className="muted small">
+                {v.enteredBy.name} typed this in from {v.employee.name}&apos;s paper form.
+                {v.approvalStatus === 'draft' && v.can.submit
+                  ? ' Attach the scanned form and bills, then submit it.'
+                  : ''}
+              </span>
+            </div>
           )}
-        </div>
-      )}
-      {v.approvalStatus.endsWith('_rejected') && lastStep?.type === 'rejected' && (
-        <div className="card wide callout bad">
-          <strong>Rejected by {lastStep.actor?.name ?? 'an approver'}</strong>
-          <blockquote className="event-message rejected">{lastStep.message}</blockquote>
-        </div>
-      )}
-      {v.employee.id === user.id && (
-        <FollowUp<VoucherDetail> path={`/vouchers/${v.id}`} version={v.version} onSent={done} />
-      )}
-      {v.submittedAt && <WhatsAppSend path={`/vouchers/${v.id}`} version={v.version} />}
-      {v.can.answer && <AnswerPanel voucher={v} onChange={setVoucher} onDone={done} />}
-      {v.can.approve && <ReviewPanel key={v.version} voucher={v} onDone={done} />}
-      {v.paymentStatus !== 'not_due' && v.paymentStatus !== 'against_advance' && (
-        <PaymentPanel key={`pay-${v.version}`} voucher={v} onDone={done} />
-      )}
+          {v.approvalStatus === 'returned' && lastStep?.type === 'returned' && (
+            <div className="card wide callout warn">
+              <strong>
+                {lastStep.actor?.name ?? 'An approver'} returned this voucher for changes
+              </strong>
+              <blockquote className="event-message returned">{lastStep.message}</blockquote>
+              {v.can.edit && (
+                <span className="muted small">
+                  Edit it and resubmit. It goes through approval again.
+                </span>
+              )}
+            </div>
+          )}
+          {v.approvalStatus.endsWith('_rejected') && lastStep?.type === 'rejected' && (
+            <div className="card wide callout bad">
+              <strong>Rejected by {lastStep.actor?.name ?? 'an approver'}</strong>
+              <blockquote className="event-message rejected">{lastStep.message}</blockquote>
+            </div>
+          )}
+          {v.employee.id === user.id && (
+            <FollowUp<VoucherDetail> path={`/vouchers/${v.id}`} version={v.version} onSent={done} />
+          )}
+          {v.submittedAt && <WhatsAppSend path={`/vouchers/${v.id}`} version={v.version} />}
+          {v.can.answer && <AnswerPanel voucher={v} onChange={setVoucher} onDone={done} />}
+          {v.can.approve && <ReviewPanel key={v.version} voucher={v} onDone={done} />}
+          {v.paymentStatus !== 'not_due' && v.paymentStatus !== 'against_advance' && (
+            <PaymentPanel key={`pay-${v.version}`} voucher={v} onDone={done} />
+          )}
 
-      {cancelling && (
-        <form className="card wide" onSubmit={cancel} noValidate>
-          <h2>Cancel this voucher?</h2>
-          <p className="muted">
-            It will be withdrawn from approval. You can still see it under Cancelled.
-          </p>
-          <Field label="Reason" error={reasonError}>
-            <textarea
-              rows={2}
-              maxLength={500}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              autoFocus
-            />
-          </Field>
-          <div className="actions">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => setCancelling(false)}
-            >
-              Keep it
-            </button>
-            <button type="submit" className="btn btn-danger" disabled={busy}>
-              Cancel voucher
-            </button>
-          </div>
-        </form>
-      )}
+          {cancelling && (
+            <form className="card wide" onSubmit={cancel} noValidate>
+              <h2>Cancel this voucher?</h2>
+              <p className="muted">
+                It will be withdrawn from approval. You can still see it under Cancelled.
+              </p>
+              <Field label="Reason" error={reasonError}>
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  autoFocus
+                />
+              </Field>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setCancelling(false)}
+                >
+                  Keep it
+                </button>
+                <button type="submit" className="btn btn-danger" disabled={busy}>
+                  Cancel voucher
+                </button>
+              </div>
+            </form>
+          )}
 
-      <RecordVoucher voucher={v} />
+          <RecordVoucher voucher={v} />
 
-      <div className="detail-grid">
-        <div className="card wide">
-          <h2>Details</h2>
-          <dl className="details">
-            <dt>Employee</dt>
-            <dd>
-              {v.employee.name}
-              {v.employee.employeeCode && ` (${v.employee.employeeCode})`}
-            </dd>
-            <dt>Department</dt>
-            <dd>{v.department?.name ?? '—'}</dd>
-            <dt>Expense type</dt>
-            <dd>{v.expenseKind ? EXPENSE_KIND_LABELS[v.expenseKind] : '—'}</dd>
-            {v.expenseKind !== 'office' && (
-              <>
-                <dt>Project</dt>
-                <dd>{v.project?.name ?? 'No project'}</dd>
-              </>
-            )}
-            <dt>Location</dt>
-            <dd>{v.location ?? '—'}</dd>
-            <dt>Reporting manager</dt>
-            <dd>{v.manager?.name ?? '—'}</dd>
-            <dt>Waiting on</dt>
-            <dd>{v.waitingOn ?? 'Nobody'}</dd>
-            {v.advance && (
-              <>
-                <dt>Advance</dt>
-                <dd>
-                  <Link to={`/advances/${v.advance.id}`}>{v.advance.number}</Link>
-                  <div className="muted small">Settled from this advance, not paid separately.</div>
-                </dd>
-              </>
-            )}
-            <dt>Payment</dt>
-            <dd>
-              <PaymentStatusPill status={v.paymentStatus} />
-            </dd>
-            <dt>Total</dt>
-            <dd>
-              <strong>{formatRupees(v.totalPaise)}</strong>
-              <div className="muted small">{rupeesInWords(v.totalPaise)}</div>
-            </dd>
-            {v.approvedTotalPaise !== null && (
-              <>
-                <dt>Approved</dt>
-                <dd>
-                  <strong>{formatRupees(v.approvedTotalPaise)}</strong>
-                </dd>
-              </>
-            )}
-          </dl>
-        </div>
-        <Timeline voucher={v} onChange={setVoucher} />
-      </div>
-
-      {v.submittedAt && <ClaimChat key={v.id} path={`/vouchers/${v.id}`} />}
-
-      <div className="card wide table-card">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Date</th>
-              <th>Category</th>
-              <th>Description</th>
-              <th>GST</th>
-              <th>Proof</th>
-              <th className="num">Amount</th>
-              {showApproved && <th className="num">Approved</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {v.lines.map((l, i) => (
-              <tr key={l.id}>
-                <td>{i + 1}</td>
-                <td>{formatDay(l.expenseDate)}</td>
-                <td>{l.category?.name ?? '—'}</td>
-                <td>
-                  {l.description ?? '—'}
-                  {l.vendorName && <div className="muted small">{l.vendorName}</div>}
-                </td>
-                <td>
-                  {l.isGst ? (
-                    <>
-                      {l.gstin}
-                      <div className="muted small">
-                        Inv {l.invoiceNumber} ·{' '}
-                        {l.igstPaise
-                          ? `IGST ${formatRupees(l.igstPaise)}`
-                          : `CGST ${formatRupees(l.cgstPaise)} + SGST ${formatRupees(l.sgstPaise)}`}
-                      </div>
-                    </>
-                  ) : (
-                    <span className="muted">Non-GST</span>
-                  )}
-                </td>
-                <td>
-                  {l.attachments.map((a) => (
-                    <div key={a.id}>
-                      <button
-                        className="btn btn-link file-link"
-                        onClick={() =>
-                          void fetchFile(`/vouchers/${v.id}/attachments/${a.id}`, 'open').catch(
-                            (e: unknown) => fail(e, 'Could not open the file'),
-                          )
-                        }
-                      >
-                        {a.contentType === 'application/pdf' ? (
-                          <FileText size={14} aria-hidden />
+          <div className="card wide table-card">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Date</th>
+                  <th>Category</th>
+                  <th>Description</th>
+                  <th>GST</th>
+                  <th>Proof</th>
+                  <th className="num">Amount</th>
+                  {showApproved && <th className="num">Approved</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {v.lines.map((l, i) => (
+                  <tr key={l.id}>
+                    <td>{i + 1}</td>
+                    <td>{formatDay(l.expenseDate)}</td>
+                    <td>{l.category?.name ?? '—'}</td>
+                    <td>
+                      {l.description ?? '—'}
+                      {l.vendorName && <div className="muted small">{l.vendorName}</div>}
+                    </td>
+                    <td>
+                      {l.isGst ? (
+                        <>
+                          {l.gstin}
+                          <div className="muted small">
+                            Inv {l.invoiceNumber} ·{' '}
+                            {l.igstPaise
+                              ? `IGST ${formatRupees(l.igstPaise)}`
+                              : `CGST ${formatRupees(l.cgstPaise)} + SGST ${formatRupees(l.sgstPaise)}`}
+                          </div>
+                        </>
+                      ) : (
+                        <span className="muted">Non-GST</span>
+                      )}
+                    </td>
+                    <td>
+                      {l.attachments.map((a) => (
+                        <div key={a.id}>
+                          <button
+                            className="btn btn-link file-link"
+                            onClick={() =>
+                              void fetchFile(`/vouchers/${v.id}/attachments/${a.id}`, 'open').catch(
+                                (e: unknown) => fail(e, 'Could not open the file'),
+                              )
+                            }
+                          >
+                            {a.contentType === 'application/pdf' ? (
+                              <FileText size={14} aria-hidden />
+                            ) : (
+                              <Paperclip size={14} aria-hidden />
+                            )}
+                            {a.filename}
+                          </button>
+                          <span className="muted small"> {formatBytes(a.sizeBytes)}</span>
+                        </div>
+                      ))}
+                      {l.attachments.length === 0 &&
+                        (l.missingProofReason ? (
+                          <span className="muted small">No bill: {l.missingProofReason}</span>
                         ) : (
-                          <Paperclip size={14} aria-hidden />
-                        )}
-                        {a.filename}
-                      </button>
-                      <span className="muted small"> {formatBytes(a.sizeBytes)}</span>
+                          '—'
+                        ))}
+                    </td>
+                    <td className="num">{formatRupees(l.amountPaise)}</td>
+                    {showApproved && (
+                      <td className="num">
+                        {l.approvedPaise === null ? '—' : formatRupees(l.approvedPaise)}
+                        {l.reviewNote && <div className="muted small wrap">{l.reviewNote}</div>}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+                {v.lines.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="empty">
+                      No expenses on this voucher yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+              {v.lines.length > 0 && (
+                <tfoot>
+                  <tr>
+                    <td colSpan={6}>Total</td>
+                    <td className="num">{formatRupees(v.totalPaise)}</td>
+                    {showApproved && (
+                      <td className="num">
+                        {v.approvedTotalPaise === null ? '—' : formatRupees(v.approvedTotalPaise)}
+                      </td>
+                    )}
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        </div>
+        <aside className="page-side">
+          <div className="card wide">
+            <h2>Details</h2>
+            <dl className="details">
+              <dt>Employee</dt>
+              <dd>
+                {v.employee.name}
+                {v.employee.employeeCode && ` (${v.employee.employeeCode})`}
+              </dd>
+              <dt>Department</dt>
+              <dd>{v.department?.name ?? '—'}</dd>
+              <dt>Expense type</dt>
+              <dd>{v.expenseKind ? EXPENSE_KIND_LABELS[v.expenseKind] : '—'}</dd>
+              {v.expenseKind !== 'office' && (
+                <>
+                  <dt>Project</dt>
+                  <dd>{v.project?.name ?? 'No project'}</dd>
+                </>
+              )}
+              <dt>Location</dt>
+              <dd>{v.location ?? '—'}</dd>
+              <dt>Reporting manager</dt>
+              <dd>{v.manager?.name ?? '—'}</dd>
+              <dt>Waiting on</dt>
+              <dd>{v.waitingOn ?? 'Nobody'}</dd>
+              {v.advance && (
+                <>
+                  <dt>Advance</dt>
+                  <dd>
+                    <Link to={`/advances/${v.advance.id}`}>{v.advance.number}</Link>
+                    <div className="muted small">
+                      Settled from this advance, not paid separately.
                     </div>
-                  ))}
-                  {l.attachments.length === 0 &&
-                    (l.missingProofReason ? (
-                      <span className="muted small">No bill: {l.missingProofReason}</span>
-                    ) : (
-                      '—'
-                    ))}
-                </td>
-                <td className="num">{formatRupees(l.amountPaise)}</td>
-                {showApproved && (
-                  <td className="num">
-                    {l.approvedPaise === null ? '—' : formatRupees(l.approvedPaise)}
-                    {l.reviewNote && <div className="muted small wrap">{l.reviewNote}</div>}
-                  </td>
-                )}
-              </tr>
-            ))}
-            {v.lines.length === 0 && (
-              <tr>
-                <td colSpan={7} className="empty">
-                  No expenses on this voucher yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-          {v.lines.length > 0 && (
-            <tfoot>
-              <tr>
-                <td colSpan={6}>Total</td>
-                <td className="num">{formatRupees(v.totalPaise)}</td>
-                {showApproved && (
-                  <td className="num">
-                    {v.approvedTotalPaise === null ? '—' : formatRupees(v.approvedTotalPaise)}
-                  </td>
-                )}
-              </tr>
-            </tfoot>
-          )}
-        </table>
+                  </dd>
+                </>
+              )}
+              <dt>Payment</dt>
+              <dd>
+                <PaymentStatusPill status={v.paymentStatus} />
+              </dd>
+              <dt>Total</dt>
+              <dd>
+                <strong>{formatRupees(v.totalPaise)}</strong>
+                <div className="muted small">{rupeesInWords(v.totalPaise)}</div>
+              </dd>
+              {v.approvedTotalPaise !== null && (
+                <>
+                  <dt>Approved</dt>
+                  <dd>
+                    <strong>{formatRupees(v.approvedTotalPaise)}</strong>
+                  </dd>
+                </>
+              )}
+            </dl>
+          </div>
+          <Timeline voucher={v} onChange={setVoucher} />
+          {v.submittedAt && <ClaimChat key={v.id} path={`/vouchers/${v.id}`} />}
+        </aside>
       </div>
     </section>
   );
