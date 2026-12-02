@@ -4,12 +4,12 @@ import {
   updateProjectSchema,
   type Project,
 } from '@ticketmanager/shared';
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, count, eq, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { recordAudit } from '../audit/audit.js';
 import { requireAuth, requireRole } from '../auth/middleware.js';
-import { projects, users } from '../db/schema.js';
+import { projects, users, vouchers } from '../db/schema.js';
 import { conflict, notFound } from '../http/errors.js';
 import { parseBody, parseParams, parseQuery } from '../http/validate.js';
 import type { Services } from '../services.js';
@@ -20,6 +20,7 @@ const listQuery = z.object({ all: z.enum(['true', 'false']).optional() });
 export const toProject = (
   row: typeof projects.$inferSelect,
   addedByName: string | null = null,
+  claims?: number,
 ): Project => ({
   id: row.id,
   name: row.name,
@@ -27,6 +28,7 @@ export const toProject = (
   description: row.description,
   status: row.status,
   addedBy: row.addedById ? { id: row.addedById, name: addedByName ?? 'Someone' } : null,
+  ...(claims !== undefined && { claims }),
 });
 
 /** Admins and Accounts look after the project list. */
@@ -48,7 +50,23 @@ export function projectsRouter({ db }: Services) {
       .leftJoin(users, eq(users.id, projects.addedById))
       .where(everything ? undefined : eq(projects.status, 'active'))
       .orderBy(asc(projects.name));
-    res.json({ data: rows.map((r) => toProject(r.p, r.addedByName)) });
+    // Those who look after the list also see how many claims use each project.
+    const counts = (MANAGERS as readonly string[]).includes(req.auth!.activeRole)
+      ? new Map(
+          (
+            await db
+              .select({ id: vouchers.projectId, n: count() })
+              .from(vouchers)
+              .where(sql`${vouchers.projectId} is not null`)
+              .groupBy(vouchers.projectId)
+          ).map((c) => [c.id, c.n]),
+        )
+      : null;
+    res.json({
+      data: rows.map((r) =>
+        toProject(r.p, r.addedByName, counts ? (counts.get(r.p.id) ?? 0) : undefined),
+      ),
+    });
   });
 
   async function assertFree(input: { name?: string; code?: string | null }, exceptId?: string) {
@@ -166,6 +184,38 @@ export function projectsRouter({ db }: Services) {
       return updated!;
     });
     res.json(toProject(row));
+  });
+
+  /**
+   * Deletes a project nobody has used, such as one added by mistake. A project with claims keeps
+   * them on record, so it can only be closed.
+   */
+  router.delete('/:id', requireRole(...MANAGERS), async (req, res) => {
+    const { id } = parseParams(idParams, req);
+    await db.transaction(async (tx) => {
+      const [before] = await tx.select().from(projects).where(eq(projects.id, id)).for('update');
+      if (!before) throw notFound('Project');
+      const [used] = await tx
+        .select({ n: count() })
+        .from(vouchers)
+        .where(eq(vouchers.projectId, id));
+      if (used!.n > 0) {
+        throw conflict(
+          `${used!.n} ${used!.n === 1 ? 'claim uses' : 'claims use'} "${before.name}", so it can't be deleted. Close it instead: old claims keep it and new ones can't pick it.`,
+        );
+      }
+      await tx.delete(projects).where(eq(projects.id, id));
+      await recordAudit(tx, {
+        action: 'project.deleted',
+        entityType: 'project',
+        entityId: id,
+        actorId: req.auth!.userId,
+        actorRole: req.auth!.activeRole,
+        before,
+        req,
+      });
+    });
+    res.status(204).end();
   });
 
   return router;

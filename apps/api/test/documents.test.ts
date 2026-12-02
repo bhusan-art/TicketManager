@@ -148,6 +148,7 @@ describeWithDb('document centre and audit log', () => {
     expect(names).toEqual(
       [
         'manifest.csv',
+        'statement.pdf',
         `${a.number} Rahul Das/${a.number}.pdf`,
         `${a.number} Rahul Das/proofs/line-1-Taxi bill.pdf`,
         `${b.number} Priya Nair/${b.number}.pdf`,
@@ -215,8 +216,52 @@ describeWithDb('document centre and audit log', () => {
       new Uint8Array((await as.accounts.file(`/exports/${job.id}/download`)).body),
     );
     expect(Object.keys(zip).sort()).toEqual(
-      ['manifest.csv', `${a.number} Rahul Das/${a.number}.pdf`].sort(),
+      ['manifest.csv', 'statement.pdf', `${a.number} Rahul Das/${a.number}.pdf`].sort(),
     );
+  });
+
+  it('builds a weekly statement ZIP with every bill, and the statement alone as a PDF', async () => {
+    const a = await submitted();
+    const b = await submitted(as.other, 'Office supplies');
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const week = { from: today, to: today };
+
+    await as.accounts.post('/exports', { filters: {}, weekly: true }).expect(400);
+    const job = await exportNow(as.accounts, { filters: week, weekly: true });
+    expect(job).toMatchObject({
+      status: 'ready',
+      vouchers: 2,
+      filename: `weekly-statement-${today}-to-${today}.zip`,
+    });
+    const zip = unzipSync(
+      new Uint8Array((await as.accounts.file(`/exports/${job.id}/download`)).body),
+    );
+    expect(Object.keys(zip).sort()).toEqual(
+      [
+        'manifest.csv',
+        'statement.pdf',
+        `${a.number} Rahul Das/${a.number}.pdf`,
+        `${a.number} Rahul Das/proofs/line-1-Taxi bill.pdf`,
+        `${b.number} Priya Nair/${b.number}.pdf`,
+        `${b.number} Priya Nair/proofs/line-1-Taxi bill.pdf`,
+      ].sort(),
+    );
+    const statement = Buffer.from(zip['statement.pdf']!);
+    expect(statement.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(statement.toString('latin1')).toContain('Weekly expense statement');
+
+    const pdf = await as.accounts.file(`/exports/statement?from=${today}&to=${today}&weekly=true`);
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(pdf.headers['content-disposition']).toContain(
+      `weekly-statement-${today}-to-${today}.pdf`,
+    );
+    expect(pdf.body.subarray(0, 5).toString()).toBe('%PDF-');
+
+    // An employee's statement holds only their own claims; nothing matching is refused.
+    expect((await as.employee.file(`/exports/statement?from=${today}`)).status).toBe(200);
+    expect((await as.accounts.file('/exports/statement?from=2099-01-01')).status).toBe(400);
+    expect((await as.admin.file('/exports/statement')).status).toBe(403);
   });
 
   it('makes an expiring download link that works without signing in', async () => {

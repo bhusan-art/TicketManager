@@ -198,7 +198,7 @@ export function VoucherDetails() {
               title="The voucher PDF and every bill, in one ZIP"
               onClick={() => void downloadZip()}
             >
-              <FileArchive size={16} aria-hidden /> PDF and bills (ZIP)
+              <FileArchive size={16} aria-hidden /> Download with bills (ZIP)
             </button>
           )}
           {v.can.edit && (

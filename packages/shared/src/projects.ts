@@ -35,6 +35,11 @@ export interface Project {
   status: ProjectStatus;
   /** Set when an employee added it from a claim, so Accounts can check it. */
   addedBy: { id: string; name: string } | null;
+  /**
+   * How many claims (drafts included) are booked to it. Only in the full list Accounts and admins
+   * load; a project with none can be deleted, one with claims can only be closed.
+   */
+  claims?: number;
 }
 
 /** "PRJ-104 · Metro line" or just the name. */

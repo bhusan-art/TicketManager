@@ -207,7 +207,7 @@ export const files = pgTable('files', {
 const paise = (name: string) => bigint(name, { mode: 'number' }).notNull().default(0);
 
 /** Expense categories, managed by admins. */
-/** Company projects that vouchers are booked to. Never deleted; made inactive instead. */
+/** Company projects that vouchers are booked to. Only unused ones are deleted; used ones are closed. */
 export const projects = pgTable('projects', {
   id: pk(),
   name: text('name').notNull().unique(),

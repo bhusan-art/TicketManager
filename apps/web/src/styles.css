@@ -2661,3 +2661,43 @@ tr.reversed td.num {
 .form-grid > h2 {
   grid-column: 1 / -1;
 }
+
+/* Weekly expense statement on the Document centre. */
+.weekly-statement {
+  margin-top: 1.25rem;
+}
+.weekly-head {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+.weekly-head svg {
+  color: var(--primary);
+  flex: none;
+  margin-top: 0.2rem;
+}
+.weekly-head h2 {
+  margin: 0;
+}
+.weekly-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: flex-end;
+  margin-top: 0.75rem;
+}
+.weekly-row .field {
+  flex: 0 1 320px;
+  margin: 0;
+}
+.weekly-count {
+  flex: 1 1 200px;
+  padding-bottom: 0.6rem;
+}
+.weekly-row .actions {
+  margin: 0;
+}
+.export-file {
+  min-width: 15rem;
+  overflow-wrap: anywhere;
+}

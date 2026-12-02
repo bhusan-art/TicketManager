@@ -51,11 +51,18 @@ export const exportFiltersSchema = z
   });
 export type ExportFilters = z.infer<typeof exportFiltersSchema>;
 
-export const createExportSchema = z.object({
-  filters: exportFiltersSchema,
-  /** Add the uploaded bills, not just the voucher PDFs. */
-  includeProofs: z.boolean().default(true),
-});
+export const createExportSchema = z
+  .object({
+    filters: exportFiltersSchema,
+    /** Add the uploaded bills, not just the voucher PDFs. */
+    includeProofs: z.boolean().default(true),
+    /** A weekly expense statement: named after the week, which `from` and `to` give. */
+    weekly: z.boolean().optional(),
+  })
+  .refine((e) => !e.weekly || (e.filters.from && e.filters.to), {
+    message: 'Pick the week',
+    path: ['filters', 'from'],
+  });
 
 /** What an export would contain, before it is made. */
 export interface ExportPreview {

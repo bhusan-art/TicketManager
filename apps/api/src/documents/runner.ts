@@ -5,7 +5,7 @@ import type { Db } from '../db/client.js';
 import { exportJobs, files, users, vouchers } from '../db/schema.js';
 import { saveFile } from '../storage/files.js';
 import { exportCondition } from './scope.js';
-import { EXPORT_MAX_BYTES, ExportTooLargeError, buildVoucherZip } from './zip.js';
+import { EXPORT_MAX_BYTES, ExportTooLargeError, WEEKLY_PREFIX, buildVoucherZip } from './zip.js';
 
 export interface ExportRunner {
   /** Builds the export soon, one at a time, in the background. */
@@ -62,6 +62,12 @@ export function createExportRunner(db: Db, onError: (err: unknown) => void): Exp
         auth,
         rows.map((r) => r.id),
         job.includeProofs,
+        {
+          title: job.filename.startsWith(WEEKLY_PREFIX)
+            ? 'Weekly expense statement'
+            : 'Expense statement',
+          filters: job.filters as ExportFilters,
+        },
       );
       await db.transaction(async (tx) => {
         const file = await saveFile(

@@ -1,7 +1,8 @@
 import type { Project } from '@ticketmanager/shared';
+import { Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Field, FormError } from '../../components/forms';
-import { ApiError, apiGet, apiPatch, apiPost } from '../../lib/api';
+import { ApiError, apiDelete, apiGet, apiPatch, apiPost } from '../../lib/api';
 
 interface Draft {
   id?: string;
@@ -13,12 +14,16 @@ interface Draft {
 
 const blank: Draft = { name: '', code: '', description: '', status: 'active' };
 
-/** Company projects that vouchers are booked to. Admin only. */
+/** Company projects that vouchers are booked to. Admins and Accounts look after them. */
 export function Projects() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<string | null>(null);
+  /** The project waiting for a second click on Delete. */
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(() => {
     apiGet<{ data: Project[] }>('/projects?all=true').then(
@@ -52,6 +57,46 @@ export function Projects() {
     }
   }
 
+  async function setStatus(p: Project, status: Project['status']) {
+    setError(null);
+    setNotice(null);
+    setBusy(p.id);
+    try {
+      await apiPatch(`/projects/${p.id}`, { status });
+      setNotice(
+        status === 'active'
+          ? `"${p.name}" is open again for new claims.`
+          : `"${p.name}" is closed. It no longer shows in the project list on new claims.`,
+      );
+      load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not reach the server. Try again.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function remove(p: Project) {
+    if (confirmDelete !== p.id) {
+      setConfirmDelete(p.id);
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setBusy(p.id);
+    try {
+      await apiDelete(`/projects/${p.id}`);
+      setNotice(`"${p.name}" is deleted.`);
+      if (draft?.id === p.id) setDraft(null);
+      load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not reach the server. Try again.');
+    } finally {
+      setConfirmDelete(null);
+      setBusy(null);
+    }
+  }
+
   return (
     <section>
       <div className="page-head">
@@ -60,8 +105,9 @@ export function Projects() {
           <p className="muted">
             Employees book each project expense to a project, so you can see the spend per project
             under Reports. Employees can add a project that isn&apos;t listed while filling in a
-            claim; those show who added them, so you can check the name. Close a finished project
-            instead of deleting it: old vouchers keep it, and new ones can&apos;t use it.
+            claim; those show who added them, so you can check the name. Close a finished project:
+            old claims keep it, and new ones can&apos;t pick it. A project no claim uses can be
+            deleted.
           </p>
         </div>
         <button className="btn btn-primary" onClick={() => setDraft({ ...blank })}>
@@ -70,6 +116,11 @@ export function Projects() {
       </div>
 
       <FormError message={error} />
+      {notice && (
+        <div className="notice" role="status">
+          {notice}
+        </div>
+      )}
 
       {draft && (
         <form className="card form-grid" onSubmit={onSubmit} noValidate>
@@ -125,6 +176,7 @@ export function Projects() {
               <th>Project</th>
               <th>Code</th>
               <th>Description</th>
+              <th className="num">Claims</th>
               <th>Status</th>
               <th aria-label="Actions" />
             </tr>
@@ -140,32 +192,60 @@ export function Projects() {
                 </td>
                 <td>{c.code ?? '—'}</td>
                 <td>{c.description ?? '—'}</td>
+                <td className="num">{c.claims ?? '—'}</td>
                 <td>
                   <span className={`pill ${c.status === 'active' ? 'up' : 'muted-pill'}`}>
                     {c.status === 'active' ? 'Active' : 'Closed'}
                   </span>
                 </td>
                 <td>
-                  <button
-                    className="btn btn-link"
-                    onClick={() =>
-                      setDraft({
-                        id: c.id,
-                        name: c.name,
-                        code: c.code ?? '',
-                        description: c.description ?? '',
-                        status: c.status,
-                      })
-                    }
-                  >
-                    Edit
-                  </button>
+                  <div className="row-actions">
+                    <button
+                      className="btn btn-link"
+                      aria-label={`Edit ${c.name}`}
+                      onClick={() =>
+                        setDraft({
+                          id: c.id,
+                          name: c.name,
+                          code: c.code ?? '',
+                          description: c.description ?? '',
+                          status: c.status,
+                        })
+                      }
+                    >
+                      Edit
+                    </button>
+                    <button
+                      className="btn btn-link"
+                      disabled={busy === c.id}
+                      aria-label={`${c.status === 'active' ? 'Close' : 'Reopen'} ${c.name}`}
+                      onClick={() =>
+                        void setStatus(c, c.status === 'active' ? 'inactive' : 'active')
+                      }
+                    >
+                      {c.status === 'active' ? 'Close' : 'Reopen'}
+                    </button>
+                    {c.claims === 0 && (
+                      <button
+                        className="btn btn-link danger"
+                        disabled={busy === c.id}
+                        aria-label={
+                          confirmDelete === c.id ? `Yes, delete ${c.name}` : `Delete ${c.name}`
+                        }
+                        onClick={() => void remove(c)}
+                        onBlur={() => setConfirmDelete((id) => (id === c.id ? null : id))}
+                      >
+                        <Trash2 size={14} aria-hidden />{' '}
+                        {confirmDelete === c.id ? 'Yes, delete' : 'Delete'}
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
             {projects.length === 0 && (
               <tr>
-                <td colSpan={5} className="muted">
+                <td colSpan={6} className="muted">
                   No projects yet.
                 </td>
               </tr>

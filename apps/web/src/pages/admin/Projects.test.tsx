@@ -54,6 +54,46 @@ describe('Projects', () => {
   });
 });
 
+describe('Closing and deleting projects', () => {
+  it('lets Accounts close a used project and delete only an unused one', async () => {
+    const P2 = '00000000-0000-4000-8000-0000000000a2';
+    let projects: Project[] = [
+      project({ claims: 4 }),
+      project({ id: P2, name: 'Typo site', code: null, claims: 0 }),
+    ];
+    const calls = mockApi({
+      ...common,
+      'POST /auth/refresh': () => ({ status: 200, body: session(accounts) }),
+      'GET /projects': () => ({ status: 200, body: { data: projects } }),
+      [`PATCH /projects/${P1}`]: () => {
+        projects = projects.map((p) => (p.id === P1 ? { ...p, status: 'inactive' } : p));
+        return { status: 200, body: projects[0] };
+      },
+      [`DELETE /projects/${P2}`]: () => {
+        projects = projects.filter((p) => p.id !== P2);
+        return { status: 204, body: null };
+      },
+    });
+    renderApp('/projects');
+    expect(await screen.findByText('Typo site')).toBeInTheDocument();
+    // A project with claims can't be deleted, only closed.
+    expect(screen.queryByRole('button', { name: 'Delete Mumbai Metro' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Close Mumbai Metro' }));
+    expect(calls.find((c) => c.key === `PATCH /projects/${P1}`)!.body).toEqual({
+      status: 'inactive',
+    });
+    expect(await screen.findByText(/"Mumbai Metro" is closed/)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Reopen Mumbai Metro' })).toBeInTheDocument();
+
+    // Deleting asks once more.
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Typo site' }));
+    expect(calls.some((c) => c.key === `DELETE /projects/${P2}`)).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, delete Typo site' }));
+    await waitFor(() => expect(screen.queryByText('Typo site')).toBeNull());
+    expect(screen.getByText('"Typo site" is deleted.')).toBeInTheDocument();
+  });
+});
+
 describe('Employment type', () => {
   it('lets a regular employee have no manager, but not a contractual one', async () => {
     const calls = mockApi({

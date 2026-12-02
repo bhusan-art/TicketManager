@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { voucher } from '../../test-fixtures';
+import { recentWeeks } from './Documents';
 import { makeUser, mockApi, renderApp, session } from '../../test-utils';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -67,7 +68,7 @@ describe('Document centre', () => {
     });
     renderApp('/documents');
     expect(await screen.findByText('12 vouchers')).toBeInTheDocument();
-    expect(screen.getByText(/20 bills/)).toBeInTheDocument();
+    expect(screen.getByText(/20 bills \(/)).toBeInTheDocument();
     expect(screen.getByText('No exports yet.')).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText('Department'), 'Sales');
@@ -79,6 +80,51 @@ describe('Document centre', () => {
       includeProofs: true,
     });
     expect(await screen.findByText('Queued')).toBeInTheDocument();
+  });
+
+  it("makes last week's statement with every bill as a ZIP", async () => {
+    const calls = mockApi({
+      ...common,
+      'POST /auth/refresh': () => ({ status: 200, body: session(neha) }),
+      'GET /reports/departments': () => ({ status: 200, body: { data: [] } }),
+      'GET /exports/preview': () => ({
+        status: 200,
+        body: { vouchers: 7, totalPaise: 1_250_000, proofs: 9, proofBytes: 1, tooMany: false },
+      }),
+      'GET /exports': () => page([]),
+      'POST /exports': () => ({ status: 202, body: job({ status: 'queued' }) }),
+    });
+    renderApp('/documents');
+    expect(await screen.findByText('7 claims')).toBeInTheDocument();
+    const week = screen.getByLabelText('Week') as HTMLSelectElement;
+    expect(week.selectedOptions[0]!.textContent).toMatch(/^Last week \(/);
+    const weeks = recentWeeks();
+    const lastWeek = weeks[1]!;
+    expect(
+      calls.some(
+        (c) =>
+          c.key === 'GET /exports/preview' && c.query === `from=${lastWeek.from}&to=${lastWeek.to}`,
+      ),
+    ).toBe(true);
+
+    await userEvent.click(screen.getByRole('button', { name: /Statement and bills \(ZIP\)/ }));
+    expect(calls.find((c) => c.key === 'POST /exports')!.body).toEqual({
+      filters: { from: lastWeek.from, to: lastWeek.to },
+      includeProofs: true,
+      weekly: true,
+    });
+    expect(await screen.findByText(/Preparing the weekly statement/)).toBeInTheDocument();
+  });
+
+  it('lists Monday-to-Sunday weeks in Indian time', () => {
+    // Tuesday 2 Dec 2026, 8 pm UTC is already Wednesday 3 Dec in India.
+    const weeks = recentWeeks(3, new Date('2026-12-02T20:00:00Z'));
+    expect(weeks.map((w) => [w.from, w.to])).toEqual([
+      ['2026-11-30', '2026-12-06'],
+      ['2026-11-23', '2026-11-29'],
+      ['2026-11-16', '2026-11-22'],
+    ]);
+    expect(weeks[1]!.label).toBe('Last week (23 Nov to 29 Nov 2026)');
   });
 
   it('blocks an export that is too big', async () => {

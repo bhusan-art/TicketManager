@@ -3,6 +3,7 @@ import {
   APPROVAL_STATUS_LABELS,
   EXPENSE_KIND_LABELS,
   PAYMENT_STATUS_LABELS,
+  type ExportFilters,
   type VoucherDetail,
 } from '@ticketmanager/shared';
 import { eq } from 'drizzle-orm';
@@ -13,6 +14,7 @@ import { files, voucherAttachments, vouchers } from '../db/schema.js';
 import { renderVoucherPdf } from '../vouchers/pdf.js';
 import { getVoucherDetail } from '../vouchers/queries.js';
 import { canView } from '../vouchers/workflow.js';
+import { renderStatementPdf } from './statement.js';
 
 /** Largest ZIP the app builds. */
 export const EXPORT_MAX_BYTES = 250 * 1024 * 1024;
@@ -72,15 +74,26 @@ export interface ZipResult {
   files: number;
 }
 
+/** Weekly statement exports are named "weekly-statement-2026-11-24-to-2026-11-30.zip". */
+export const WEEKLY_PREFIX = 'weekly-statement-';
+
+/** Adds statement.pdf, one table of every claim in the ZIP with totals. */
+export interface ZipStatement {
+  title: string;
+  filters: ExportFilters;
+}
+
 /**
  * One folder per voucher with its PDF and (optionally) every uploaded bill, plus manifest.csv
- * listing each voucher and the files in its folder. Vouchers the person can't open are skipped.
+ * listing each voucher and the files in its folder, and (for bulk exports) statement.pdf.
+ * Vouchers the person can't open are skipped.
  */
 export async function buildVoucherZip(
   db: DbOrTx,
   auth: AuthContext,
   voucherIds: string[],
   includeProofs: boolean,
+  statement?: ZipStatement,
 ): Promise<ZipResult> {
   const zip: Zippable = {};
   const manifest: (string | number | null)[][] = [MANIFEST_HEADER];
@@ -93,12 +106,14 @@ export async function buildVoucherZip(
     fileCount += 1;
   };
   const usedFolders = new Set<string>();
+  const included: VoucherDetail[] = [];
 
   for (const id of voucherIds) {
     const [row] = await db.select().from(vouchers).where(eq(vouchers.id, id));
     if (!row || !canView(auth, row)) continue;
     const v = await getVoucherDetail(db, id, auth);
     if (!v) continue;
+    included.push(v);
     const number = v.number ?? `draft-${v.id.slice(0, 8)}`;
     let folder = safeName(`${number} ${v.employee.name}`);
     for (let n = 2; usedFolders.has(folder); n++)
@@ -117,8 +132,16 @@ export async function buildVoucherZip(
     manifest.push(manifestRow(v, folder, listed));
   }
 
-  add('manifest.csv', Buffer.from(toCsv(manifest), 'utf8'), true);
   if (manifest.length === 1) throw new NoVouchersError('No vouchers you can open match');
+  add('manifest.csv', Buffer.from(toCsv(manifest), 'utf8'), true);
+  if (statement) {
+    const pdf = await renderStatementPdf(included, {
+      ...statement,
+      preparedBy: auth.name,
+      withProofs: includeProofs,
+    });
+    add('statement.pdf', pdf, false);
+  }
   return {
     data: Buffer.from(zipSync(zip)),
     vouchers: manifest.length - 1,

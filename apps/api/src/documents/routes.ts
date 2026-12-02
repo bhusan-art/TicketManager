@@ -15,7 +15,7 @@ import {
   type ExportJob,
   type ExportPreview,
 } from '@ticketmanager/shared';
-import { and, count, desc, eq, gt, inArray, like, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, like, sql, type SQL } from 'drizzle-orm';
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { recordAudit } from '../audit/audit.js';
@@ -41,7 +41,8 @@ import { readFile } from '../storage/files.js';
 import { getVoucherDetail } from '../vouchers/queries.js';
 import { canView } from '../vouchers/workflow.js';
 import { EXPORT_ROLES, exportCondition } from './scope.js';
-import { ExportTooLargeError, buildVoucherZip, safeName, toCsv } from './zip.js';
+import { statementPeriod, renderStatementPdf } from './statement.js';
+import { ExportTooLargeError, WEEKLY_PREFIX, buildVoucherZip, safeName, toCsv } from './zip.js';
 
 const idParams = z.object({ id: z.uuid() });
 const tokenParams = z.object({ token: z.string().min(20).max(100) });
@@ -164,6 +165,61 @@ export function exportsRouter({ db, config, exports }: Services) {
     res.json(await preview(db, req, parseQuery(exportFiltersSchema, req)));
   });
 
+  /** The statement alone, as a PDF: every matching claim in one table, with totals. */
+  router.get('/statement', async (req, res) => {
+    requireExportRole(req);
+    const filters = parseQuery(exportFiltersSchema, req);
+    const auth = req.auth!;
+    const rows = await db
+      .select({ id: vouchers.id })
+      .from(vouchers)
+      .where(exportCondition({ userId: auth.userId, role: auth.activeRole }, filters))
+      .orderBy(asc(vouchers.submittedAt), asc(vouchers.number))
+      .limit(EXPORT_MAX_VOUCHERS + 1);
+    if (rows.length === 0)
+      throw new AppError('VALIDATION_FAILED', 'No vouchers match these filters');
+    if (rows.length > EXPORT_MAX_VOUCHERS) {
+      throw new AppError(
+        'VALIDATION_FAILED',
+        `More than ${EXPORT_MAX_VOUCHERS} vouchers match. Narrow the dates or filters.`,
+      );
+    }
+    const list = [];
+    for (const r of rows) {
+      const v = await getVoucherDetail(db, r.id, auth);
+      if (v) list.push(v);
+    }
+    const weekly = req.query.weekly === 'true' && !!filters.from && !!filters.to;
+    const pdf = await renderStatementPdf(list, {
+      title: weekly ? 'Weekly expense statement' : 'Expense statement',
+      filters,
+      preparedBy: auth.name,
+      withProofs: false,
+    });
+    await recordAudit(db, {
+      action: 'statement.downloaded',
+      entityType: 'export',
+      actorId: auth.userId,
+      actorRole: auth.activeRole,
+      meta: { filters, vouchers: list.length },
+      req,
+    });
+    const name =
+      filters.from && filters.to
+        ? `${weekly ? 'weekly-statement' : 'statement'}-${filters.from}-to-${filters.to}.pdf`
+        : `statement-${statementPeriod(filters).toLowerCase().replace(/\s+/g, '-')}.pdf`;
+    res
+      .status(200)
+      .type('application/pdf')
+      .set({
+        'Content-Disposition': contentDisposition('attachment', name),
+        'Content-Length': String(pdf.length),
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+      })
+      .end(pdf);
+  });
+
   router.post('/', async (req, res) => {
     requireExportRole(req);
     const input = parseBody(createExportSchema, req);
@@ -185,7 +241,9 @@ export function exportsRouter({ db, config, exports }: Services) {
           role: req.auth!.activeRole,
           filters: input.filters,
           includeProofs: input.includeProofs,
-          filename: exportFilename(),
+          filename: input.weekly
+            ? `${WEEKLY_PREFIX}${input.filters.from}-to-${input.filters.to}.zip`
+            : exportFilename(),
         })
         .returning();
       await recordAudit(tx, {
@@ -194,7 +252,12 @@ export function exportsRouter({ db, config, exports }: Services) {
         entityId: row!.id,
         actorId: req.auth!.userId,
         actorRole: req.auth!.activeRole,
-        after: { filters: input.filters, includeProofs: input.includeProofs, vouchers: p.vouchers },
+        after: {
+          filters: input.filters,
+          includeProofs: input.includeProofs,
+          weekly: input.weekly ?? false,
+          vouchers: p.vouchers,
+        },
         req,
       });
       return row!;
