@@ -265,6 +265,12 @@ export const vouchers = pgTable(
     expenseKind: text('expense_kind', { enum: EXPENSE_KINDS }),
     /** Where the expense happened. */
     location: text('location'),
+    /** The voucher's "Particulars" line; when empty the voucher lists the line descriptions. */
+    particulars: text('particulars'),
+    /** The voucher's "To": who is paid. Empty means the employee. */
+    payee: text('payee'),
+    /** The voucher's "Cash/Cheque": how the employee wants to be paid, until Accounts pays. */
+    preferredPaymentMode: text('preferred_payment_mode', { enum: PAYMENT_MODES }),
     approvalStatus: text('approval_status', { enum: APPROVAL_STATUSES }).notNull().default('draft'),
     paymentStatus: text('payment_status', { enum: PAYMENT_STATUSES }).notNull().default('not_due'),
     totalPaise: paise('total_paise'),
@@ -412,6 +418,8 @@ export const payments = pgTable(
     mode: text('mode', { enum: PAYMENT_MODES }).notNull(),
     /** UTR, UPI reference or cheque number. */
     reference: text('reference'),
+    /** The bank a cheque or transfer was drawn on, for the voucher's "Cheque No. with Date & Bank". */
+    bank: text('bank'),
     note: text('note'),
     recordedBy: uuid('recorded_by')
       .notNull()

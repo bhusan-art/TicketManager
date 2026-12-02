@@ -4,7 +4,7 @@ import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { categories, departments, projects } from '../src/db/schema.js';
 import { lastMonths } from '../src/reports/routes.js';
-import { paymentText, signatories } from '@ticketmanager/shared';
+import { paymentText, recordVoucherView, signatories } from '@ticketmanager/shared';
 import { writeFileSync } from 'node:fs';
 import { bearer, describeWithDb, makeUser, signIn, testServices, useTestDb } from './helpers.js';
 
@@ -38,6 +38,8 @@ describeWithDb('payments', () => {
       get: (path: string) => request(ctx.app).get(`/api/v1${path}`).set(auth),
       post: (path: string, body: object = {}) =>
         request(ctx.app).post(`/api/v1${path}`).set(auth).send(body),
+      patch: (path: string, body: object) =>
+        request(ctx.app).patch(`/api/v1${path}`).set(auth).send(body),
     };
   }
 
@@ -439,7 +441,8 @@ describeWithDb('payments', () => {
       amountPaise: 90_050,
       mode: 'cheque',
       reference: '104233',
-      note: 'HDFC Bank',
+      bank: 'HDFC Bank',
+      note: 'Handed over at the site office',
     });
     expect(paid.status).toBe(201);
 
@@ -465,6 +468,48 @@ describeWithDb('payments', () => {
     expect(res.status).toBe(200);
     expect(Buffer.from(res.body).subarray(0, 5).toString()).toBe('%PDF-');
     if (process.env.PDF_OUT) writeFileSync(`${process.env.PDF_OUT}/record-voucher.pdf`, res.body);
+  });
+
+  it('prints the Particulars, To and Cash/Cheque the employee entered', async () => {
+    const draft = await as.employee.post('/vouchers', {
+      expenseKind: 'office',
+      location: 'Head office',
+      purpose: 'Printer repair',
+      particulars: 'Printer toner and service',
+      payee: 'Sai Computers',
+      preferredPaymentMode: 'cheque',
+      lines: [line(10_000, 'Toner')],
+    });
+    expect(draft.status).toBe(201);
+    expect(draft.body).toMatchObject({
+      particulars: 'Printer toner and service',
+      payee: 'Sai Computers',
+      preferredPaymentMode: 'cheque',
+    });
+    let rv = recordVoucherView(draft.body);
+    expect(rv).toMatchObject({
+      particulars: 'Printer toner and service',
+      payee: 'Sai Computers',
+      payment: { mode: 'Cheque', detail: '' },
+      amounts: [{ name: 'Travel', paise: 10_000 }],
+    });
+
+    // Cleared fields fall back to the line descriptions and the employee.
+    const cleared = await as.employee.patch(`/vouchers/${draft.body.id}`, {
+      version: draft.body.version,
+      expenseKind: 'office',
+      location: 'Head office',
+      purpose: 'Printer repair',
+      particulars: '',
+      payee: '',
+      preferredPaymentMode: null,
+      lines: [line(10_000, 'Toner')],
+    });
+    expect(cleared.status).toBe(200);
+    rv = recordVoucherView(cleared.body);
+    expect(rv.particulars).toBe('Toner');
+    expect(rv.payee).toBe('Rahul Das (E-101)');
+    expect(rv.payment.mode).toBe('');
   });
 
   it('leaves Checked and Approved By empty until someone approves', async () => {

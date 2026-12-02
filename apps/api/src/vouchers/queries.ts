@@ -138,6 +138,9 @@ export async function getVoucherDetail(
     department,
     expenseKind: v.expenseKind,
     location: v.location,
+    particulars: v.particulars,
+    payee: v.payee,
+    preferredPaymentMode: v.preferredPaymentMode,
     project:
       v.projectId && row.projectName
         ? { id: v.projectId, name: projectLabel({ name: row.projectName, code: row.projectCode }) }

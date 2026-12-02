@@ -19,15 +19,24 @@ const dateOf = (iso: string | null) => (iso ? dateFormat.format(new Date(iso)) :
 const day = (iso: string | null) =>
   iso ? dateFormat.format(new Date(`${iso}T12:00:00+05:30`)) : '-';
 
-/** "Cheque · No. 104233 · 28 Nov 2026", from the latest payment that wasn't reversed. */
+/**
+ * "Cash/Cheque" and "Cheque No. with Date & Bank": from the latest payment that wasn't reversed,
+ * e.g. { mode: "Cheque", detail: "No. 104233, 28 Nov 2026, HDFC Bank" }. Before any payment,
+ * the mode the employee asked for and no detail. The payment's free-text note is not printed.
+ */
 export function paymentText(v: VoucherDetail): { mode: string; detail: string } {
   const paid = v.payments.filter((p) => !p.reversedAt);
   const last = paid[paid.length - 1];
-  if (!last) return { mode: '', detail: '' };
+  if (!last) {
+    return {
+      mode: v.preferredPaymentMode ? PAYMENT_MODE_LABELS[v.preferredPaymentMode] : '',
+      detail: '',
+    };
+  }
   const parts = [
     last.reference ? (last.mode === 'cheque' ? `No. ${last.reference}` : last.reference) : '',
     day(last.paidOn),
-    last.note ?? '',
+    last.bank ?? '',
   ].filter(Boolean);
   const mode =
     paid.length > 1
@@ -104,13 +113,17 @@ export function recordVoucherView(v: VoucherDetail): RecordVoucherView {
     totalPaise: total,
     rupeesWords: rupeesInWords(total).replace(/^Rupees\s+/, ''),
     categories: amounts.map((a) => a.name).join(', '),
-    particulars: [v.project?.name ?? '', ...v.lines.map((l) => l.description ?? '')]
-      .filter(Boolean)
-      .join('; '),
+    particulars:
+      v.particulars ||
+      [v.project?.name ?? '', ...v.lines.map((l) => l.description ?? '')]
+        .filter(Boolean)
+        .join('; '),
     payment: paymentText(v),
-    payee: v.employee.employeeCode
-      ? `${v.employee.name} (${v.employee.employeeCode})`
-      : v.employee.name,
+    payee:
+      v.payee ||
+      (v.employee.employeeCode
+        ? `${v.employee.name} (${v.employee.employeeCode})`
+        : v.employee.name),
     location: v.location ?? '',
     purpose: v.purpose ?? '',
     signatories: signatories(v),

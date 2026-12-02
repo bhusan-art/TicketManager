@@ -40,6 +40,14 @@ export const recordPaymentSchema = z
       .transform((v) => (v === '' ? null : v))
       .nullable()
       .optional(),
+    /** The bank the cheque or transfer was drawn on, printed on the voucher. */
+    bank: z
+      .string()
+      .trim()
+      .max(80)
+      .transform((v) => (v === '' ? null : v))
+      .nullable()
+      .optional(),
     note: z
       .string()
       .trim()
@@ -69,6 +77,7 @@ export interface Payment {
   paidOn: string;
   mode: PaymentMode;
   reference: string | null;
+  bank: string | null;
   note: string | null;
   recordedBy: Ref | null;
   createdAt: string;

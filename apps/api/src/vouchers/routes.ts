@@ -15,6 +15,7 @@ import {
   voucherTotal,
   type ApprovalStatus,
   type Issue,
+  type PaymentMode,
 } from '@ticketmanager/shared';
 import { and, count, eq, ilike, inArray, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { Router, type Request } from 'express';
@@ -45,6 +46,7 @@ import type { Services } from '../services.js';
 import { readFile, saveFile } from '../storage/files.js';
 import { nextDocumentNumber } from './numbering.js';
 import { renderVoucherPdf } from './pdf.js';
+import { getVoucherLogo } from '../settings/voucherLogo.js';
 import { recordEvent } from './events.js';
 import {
   getVoucherDetail,
@@ -117,17 +119,23 @@ async function assertAdvance(tx: Tx, advanceId: string | null | undefined, emplo
   }
 }
 
-/** An office expense is never booked to a project. */
+/** An office expense is never booked to a project. Also carries the voucher's own fields. */
 function kindAndPlace(input: {
   expenseKind?: 'project' | 'office' | null;
   projectId?: string | null;
   location?: string | null;
+  particulars?: string | null;
+  payee?: string | null;
+  preferredPaymentMode?: PaymentMode | null;
 }) {
   const expenseKind = input.expenseKind ?? null;
   return {
     expenseKind,
     projectId: expenseKind === 'office' ? null : (input.projectId ?? null),
     location: input.location ?? null,
+    particulars: input.particulars ?? null,
+    payee: input.payee ?? null,
+    preferredPaymentMode: input.preferredPaymentMode ?? null,
   };
 }
 
@@ -766,7 +774,7 @@ export function vouchersRouter({ db }: Services) {
   router.get('/:id/pdf', async (req, res) => {
     const { id } = parseParams(idParams, req);
     const voucher = await detail(req, id);
-    const pdf = await renderVoucherPdf(voucher);
+    const pdf = await renderVoucherPdf(voucher, (await getVoucherLogo(db))?.data ?? null);
     const name = `${voucher.number ?? 'draft-voucher'}.pdf`;
     res
       .status(200)
