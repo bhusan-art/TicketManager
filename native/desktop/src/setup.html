@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'"
+    />
+    <title>TicketManager: server address</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --primary: #059669;
+        --text: #0b1324;
+        --muted: #5b6780;
+        --bg: #eef2f8;
+        --surface: #ffffff;
+        --border: #e1e7f0;
+        --danger: #dc2626;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --text: #e6ebf5;
+          --muted: #9aa6bd;
+          --bg: #0b1324;
+          --surface: #131d33;
+          --border: #24314d;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: 'Segoe UI', Inter, system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      main {
+        margin: 24px;
+        padding: 24px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 20px;
+      }
+      p {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        font-size: 14px;
+        margin-top: 12px;
+      }
+      input[type='text'] {
+        width: 100%;
+        margin-top: 6px;
+        padding: 10px 12px;
+        font-size: 15px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .check {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 400;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        margin-top: 18px;
+      }
+      button {
+        padding: 9px 16px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font-size: 14px;
+        cursor: pointer;
+      }
+      button.primary {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: #fff;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      #status {
+        min-height: 40px;
+        margin: 12px 0 0;
+      }
+      #status.error {
+        color: var(--danger);
+      }
+      #status.ok {
+        color: var(--primary);
+      }
+      code {
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Connect to your TicketManager server</h1>
+      <p>
+        Type the address you open TicketManager with in the browser, for example
+        <code>http://192.168.1.20:9080</code> on the office network or
+        <code>https://expenses.yourcompany.com</code>.
+      </p>
+      <form id="form">
+        <label for="url">Server address</label>
+        <input id="url" type="text" autocomplete="url" spellcheck="false" required />
+        <label class="check">
+          <input id="selfsigned" type="checkbox" /> The server uses a self-signed certificate
+        </label>
+        <p id="status" role="status"></p>
+        <div class="actions">
+          <button type="button" id="test">Test connection</button>
+          <button type="submit" class="primary" id="save">Save and open</button>
+        </div>
+      </form>
+    </main>
+    <script src="setup.js"></script>
+  </body>
+</html>

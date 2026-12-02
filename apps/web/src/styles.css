@@ -2132,3 +2132,65 @@ tr.reversed td.num {
     bottom: calc(4.6rem + env(safe-area-inset-bottom));
   }
 }
+
+/* Webcam window for photographing a bill on a computer */
+.webcam-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(17 24 39 / 0.55);
+}
+.webcam-dialog {
+  width: min(720px, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1rem 1.25rem;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.35);
+}
+.webcam-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+.webcam-stage {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  background: #0b1324;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.webcam-stage video,
+.webcam-stage img {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+}
+.webcam-stage video[hidden] {
+  display: none;
+}
+.webcam-stage .muted {
+  color: #c3cad6;
+}
+.webcam-error {
+  margin: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.webcam-dialog .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
