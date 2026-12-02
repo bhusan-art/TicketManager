@@ -5,6 +5,8 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { categories, departments, projects } from '../src/db/schema.js';
 import { lastMonths } from '../src/reports/routes.js';
 import { paymentText, recordVoucherView, signatories } from '@ticketmanager/shared';
+import { getAccountsDashboard, lastMonths } from '../src/reports/routes.js';
+import { paymentText, signatories } from '@ticketmanager/shared';
 import { writeFileSync } from 'node:fs';
 import { bearer, describeWithDb, makeUser, signIn, testServices, useTestDb } from './helpers.js';
 
@@ -157,8 +159,19 @@ describeWithDb('payments', () => {
     const paid = await pay(as.accounts, v, { amountPaise: 100_000, reference: 'UTR9' });
     expect(paid.status).toBe(201);
     expect(await dashboard()).toMatchObject({
+      month: todayIso().slice(0, 7),
       awaitingPayment: { count: 0, amountPaise: 0 },
       paidThisMonth: { count: 1, amountPaise: 100_000 },
+    });
+
+    // When the month turns, this month's tiles start at zero and last month keeps the figures.
+    const [y, m] = todayIso().split('-').map(Number) as [number, number];
+    const nextMonth = new Date(Date.UTC(y, m, 15, 6));
+    expect(await getAccountsDashboard(t.db, nextMonth)).toMatchObject({
+      paidThisMonth: { count: 0, amountPaise: 0 },
+      claimedThisMonth: { count: 0, amountPaise: 0 },
+      paidLastMonth: { count: 1, amountPaise: 100_000 },
+      claimedLastMonth: { count: 1, amountPaise: 100_000 },
     });
     expect((await as.employee.get(`/vouchers/${v.id}`)).body).toMatchObject({
       paymentStatus: 'paid',

@@ -113,10 +113,15 @@ export interface PaymentQueueItem extends VoucherSummary, VoucherMoney {
 // ---- Dashboard and reports ----
 
 export interface AccountsDashboard {
+  /** The current month in India time (YYYY-MM): what "this month" means below. */
+  month: string;
   toVerify: { count: number; amountPaise: number };
   awaitingPayment: { count: number; amountPaise: number };
   paidThisMonth: { count: number; amountPaise: number };
   claimedThisMonth: { count: number; amountPaise: number };
+  /** The same two figures for the month before, so a quiet new month doesn't look stuck. */
+  paidLastMonth: { count: number; amountPaise: number };
+  claimedLastMonth: { count: number; amountPaise: number };
   /** Disbursed advances not yet settled, and how many are past their settle-by date. */
   openAdvances: { count: number; amountPaise: number; overdue: number };
   /** Approved but unpaid, by how long ago it was approved. */

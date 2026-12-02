@@ -95,10 +95,13 @@ describe('employee dashboard', () => {
 describe('accounts dashboard', () => {
   it('breaks spend down by category, department and person', async () => {
     const dash: AccountsDashboard = {
+      month: '2026-12',
       toVerify: { count: 1, amountPaise: 100_000 },
       awaitingPayment: { count: 0, amountPaise: 0 },
       paidThisMonth: { count: 0, amountPaise: 0 },
+      paidLastMonth: { count: 1, amountPaise: 5_000_000 },
       claimedThisMonth: { count: 1, amountPaise: 100_000 },
+      claimedLastMonth: { count: 1, amountPaise: 5_000_000 },
       openAdvances: { count: 2, amountPaise: 500_000, overdue: 1 },
       liabilityAging: [],
       monthly: [{ month: '2026-11', approvedPaise: 100_000, paidPaise: 0 }],
@@ -144,6 +147,11 @@ describe('accounts dashboard', () => {
     expect(within(donut).getByText('Travel')).toBeInTheDocument();
     expect(within(donut).getByText('67%')).toBeInTheDocument();
     expect(screen.getByText('Priya Sharma')).toBeInTheDocument();
+    // The monthly tiles name the month and show last month, so ₹0 early in a month isn't a stuck tile.
+    const paid = screen.getByText('Paid in December').closest('a')! as HTMLElement;
+    expect(paid).toHaveTextContent('₹0.00');
+    expect(paid).toHaveTextContent('November: ₹50,000.00 · 1 payment');
+    expect(screen.getByText('Claimed in December')).toBeInTheDocument();
     expect(screen.getByText('All caught up. Nothing is waiting.')).toBeInTheDocument();
     expect(calls.find((c) => c.key === 'GET /reports')!.query).toMatch(/^from=\d{4}-\d{2}-01$/);
   });

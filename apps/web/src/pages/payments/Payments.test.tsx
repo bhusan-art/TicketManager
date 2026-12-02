@@ -153,10 +153,13 @@ describe('Paying a voucher', () => {
 describe('Accounts dashboard', () => {
   it('shows what to verify and what is owed', async () => {
     const dash: AccountsDashboard = {
+      month: '2026-12',
       toVerify: { count: 4, amountPaise: 1_250_000 },
       awaitingPayment: { count: 2, amountPaise: 980_000 },
       paidThisMonth: { count: 7, amountPaise: 3_100_000 },
+      paidLastMonth: { count: 1, amountPaise: 5_000_000 },
       claimedThisMonth: { count: 12, amountPaise: 5_600_000 },
+      claimedLastMonth: { count: 1, amountPaise: 5_000_000 },
       openAdvances: { count: 1, amountPaise: 2_000_000, overdue: 0 },
       liabilityAging: [
         { bucket: '0-7', count: 1, amountPaise: 500_000 },
