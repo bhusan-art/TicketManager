@@ -23,4 +23,14 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.recommended.rules,
   },
+  {
+    // The Windows app (Electron): CommonJS main process, browser-side setup page.
+    files: ['native/desktop/src/**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
+    files: ['native/desktop/src/setup.js'],
+    languageOptions: { sourceType: 'script', globals: { ...globals.browser } },
+  },
 );

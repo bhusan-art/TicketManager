@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Optional build settings, all from environment variables so CI and local builds agree:
+//   TM_SERVER_URL        server address filled in on first start (the person can still change it)
+//   TM_VERSION_CODE      whole number, must go up for each release so phones accept the update
+//   TM_VERSION_NAME      shown in Settings > Apps
+//   TM_KEYSTORE_FILE, TM_KEYSTORE_PASSWORD, TM_KEY_ALIAS, TM_KEY_PASSWORD
+//                        release signing key. Without it the APK is signed with the debug key.
+def env = { String name, String fallback -> System.getenv(name) ?: fallback }
+
+android {
+    namespace 'com.scorigx.ticketmanager'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.scorigx.ticketmanager'
+        minSdk 24
+        targetSdk 35
+        versionCode env('TM_VERSION_CODE', '1').toInteger()
+        versionName env('TM_VERSION_NAME', '1.0.0')
+        buildConfigField 'String', 'DEFAULT_SERVER_URL', "\"${env('TM_SERVER_URL', '')}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            def keystore = System.getenv('TM_KEYSTORE_FILE')
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv('TM_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('TM_KEY_ALIAS')
+                keyPassword System.getenv('TM_KEY_PASSWORD') ?: System.getenv('TM_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('TM_KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+}

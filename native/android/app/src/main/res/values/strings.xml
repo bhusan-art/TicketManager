@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TicketManager</string>
+    <string name="change_server">Change server address</string>
+    <string name="change_server_short">Server address</string>
+</resources>
