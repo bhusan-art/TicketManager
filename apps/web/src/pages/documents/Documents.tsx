@@ -186,212 +186,221 @@ export function Documents() {
         <PaperFormButton />
       </div>
 
-      <div className="card">
-        <h2>New export</h2>
-        <div className="filters report-filters">
-          <Field label="Submitted from">
-            <input
-              type="date"
-              value={form.from}
-              max={form.to || undefined}
-              onChange={(e) => set('from', e.target.value)}
-            />
-          </Field>
-          <Field label="Submitted to">
-            <input
-              type="date"
-              value={form.to}
-              min={form.from || undefined}
-              onChange={(e) => set('to', e.target.value)}
-            />
-          </Field>
-          <Field label="Approval">
-            <select value={form.status} onChange={(e) => set('status', e.target.value)}>
-              {STATUS_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Payment">
-            <select
-              value={form.paymentStatus}
-              onChange={(e) => set('paymentStatus', e.target.value)}
-            >
-              <option value="">Any payment status</option>
-              {PAYMENT_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {PAYMENT_STATUS_LABELS[s]}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {seesAll && (
-            <Field label="Department">
-              <select
-                value={form.departmentId}
-                onChange={(e) => set('departmentId', e.target.value)}
-              >
-                <option value="">All departments</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
+      <div className="split-form">
+        <div className="card">
+          <h2>New export</h2>
+          <div className="filters report-filters">
+            <Field label="Submitted from">
+              <input
+                type="date"
+                value={form.from}
+                max={form.to || undefined}
+                onChange={(e) => set('from', e.target.value)}
+              />
+            </Field>
+            <Field label="Submitted to">
+              <input
+                type="date"
+                value={form.to}
+                min={form.from || undefined}
+                onChange={(e) => set('to', e.target.value)}
+              />
+            </Field>
+            <Field label="Approval">
+              <select value={form.status} onChange={(e) => set('status', e.target.value)}>
+                {STATUS_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
                   </option>
                 ))}
               </select>
             </Field>
-          )}
-          <Field label="Project">
-            <ProjectSelect
-              projects={projects}
-              value={form.projectId}
-              onChange={(v) => set('projectId', v)}
-            />
-          </Field>
-          <Field label="Search">
-            <input
-              type="search"
-              placeholder="Voucher, purpose or employee"
-              value={form.search}
-              maxLength={100}
-              onChange={(e) => set('search', e.target.value)}
-            />
-          </Field>
-        </div>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={includeProofs}
-            onChange={(e) => setIncludeProofs(e.target.checked)}
-          />
-          <span>Include the uploaded bills, not just the voucher PDFs</span>
-        </label>
-
-        <div className="export-summary" role="status" aria-live="polite">
-          {preview &&
-            (preview.vouchers === 0 ? (
-              <span className="muted">No vouchers match these filters.</span>
-            ) : (
-              <span>
-                <strong>
-                  {preview.vouchers} {preview.vouchers === 1 ? 'voucher' : 'vouchers'}
-                </strong>{' '}
-                · {formatRupees(preview.totalPaise)}
-                {includeProofs &&
-                  ` · ${preview.proofs} ${preview.proofs === 1 ? 'bill' : 'bills'} (${formatBytes(preview.proofBytes)})`}
-                {preview.tooMany && (
-                  <span className="error-text">
-                    {' '}
-                    · An export holds up to {EXPORT_MAX_VOUCHERS}. Narrow the dates or filters.
-                  </span>
-                )}
-              </span>
-            ))}
-        </div>
-        <FormError message={error} />
-        {notice && (
-          <div className="notice" role="status">
-            {notice}
-          </div>
-        )}
-        <div className="actions">
-          <button
-            className="btn btn-primary"
-            disabled={busy || !preview || preview.vouchers === 0 || preview.tooMany}
-            onClick={() => void create()}
-          >
-            <FileArchive size={16} aria-hidden /> {busy ? 'Starting…' : 'Create ZIP'}
-          </button>
-        </div>
-      </div>
-
-      <h2>Your exports</h2>
-      <p className="muted small">
-        ZIPs are kept for {EXPORT_KEEP_DAYS} days. A shareable link works for {DOWNLOAD_LINK_HOURS}{' '}
-        hours without signing in; making a new one stops the old one.
-      </p>
-      <div className="card table-card">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Requested</th>
-              <th>File</th>
-              <th>Status</th>
-              <th className="num">Vouchers</th>
-              <th className="num">Size</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {jobs?.map((j) => (
-              <tr key={j.id}>
-                <td className="nowrap">
-                  {formatWhen(j.createdAt)}
-                  <div className="muted small">As {ROLE_LABELS[j.role]}</div>
-                </td>
-                <td>
-                  {j.filename}
-                  <div className="muted small">
-                    {j.includeProofs ? 'PDFs and bills' : 'PDFs only'}
-                    {j.downloads > 0 &&
-                      ` · downloaded ${j.downloads} ${j.downloads === 1 ? 'time' : 'times'}`}
-                  </div>
-                  {links[j.id] && (
-                    <div className="share-link">
-                      <input
-                        readOnly
-                        aria-label="Download link"
-                        value={links[j.id]!.url}
-                        onFocus={(e) => e.target.select()}
-                      />
-                      <span className="muted small">
-                        Works until {formatWhen(links[j.id]!.expiresAt)}
-                      </span>
-                    </div>
-                  )}
-                </td>
-                <td>
-                  <span className={`pill ${TONE[j.status]}`}>{EXPORT_STATUS_LABELS[j.status]}</span>
-                  {j.status === 'ready' && j.expiresAt && (
-                    <div className="muted small">Until {formatWhen(j.expiresAt)}</div>
-                  )}
-                  {j.error && <div className="small error-text">{j.error}</div>}
-                </td>
-                <td className="num">{j.vouchers ?? '—'}</td>
-                <td className="num">{j.sizeBytes != null ? formatBytes(j.sizeBytes) : '—'}</td>
-                <td>
-                  {j.status === 'ready' && (
-                    <div className="row-actions">
-                      <button className="btn btn-secondary btn-sm" onClick={() => void download(j)}>
-                        <Download size={14} aria-hidden /> Download
-                      </button>
-                      <button
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => void makeLink(j)}
-                        aria-label={`Copy a download link for ${j.filename}`}
-                      >
-                        {links[j.id] ? (
-                          <Copy size={14} aria-hidden />
-                        ) : (
-                          <Link2 size={14} aria-hidden />
-                        )}{' '}
-                        {links[j.id] ? 'New link' : 'Copy link'}
-                      </button>
-                    </div>
-                  )}
-                </td>
-              </tr>
-            ))}
-            {jobs && jobs.length === 0 && (
-              <tr>
-                <td colSpan={6} className="empty">
-                  No exports yet.
-                </td>
-              </tr>
+            <Field label="Payment">
+              <select
+                value={form.paymentStatus}
+                onChange={(e) => set('paymentStatus', e.target.value)}
+              >
+                <option value="">Any payment status</option>
+                {PAYMENT_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {PAYMENT_STATUS_LABELS[s]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {seesAll && (
+              <Field label="Department">
+                <select
+                  value={form.departmentId}
+                  onChange={(e) => set('departmentId', e.target.value)}
+                >
+                  <option value="">All departments</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
             )}
-          </tbody>
-        </table>
+            <Field label="Project">
+              <ProjectSelect
+                projects={projects}
+                value={form.projectId}
+                onChange={(v) => set('projectId', v)}
+              />
+            </Field>
+            <Field label="Search">
+              <input
+                type="search"
+                placeholder="Voucher, purpose or employee"
+                value={form.search}
+                maxLength={100}
+                onChange={(e) => set('search', e.target.value)}
+              />
+            </Field>
+          </div>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={includeProofs}
+              onChange={(e) => setIncludeProofs(e.target.checked)}
+            />
+            <span>Include the uploaded bills, not just the voucher PDFs</span>
+          </label>
+
+          <div className="export-summary" role="status" aria-live="polite">
+            {preview &&
+              (preview.vouchers === 0 ? (
+                <span className="muted">No vouchers match these filters.</span>
+              ) : (
+                <span>
+                  <strong>
+                    {preview.vouchers} {preview.vouchers === 1 ? 'voucher' : 'vouchers'}
+                  </strong>{' '}
+                  · {formatRupees(preview.totalPaise)}
+                  {includeProofs &&
+                    ` · ${preview.proofs} ${preview.proofs === 1 ? 'bill' : 'bills'} (${formatBytes(preview.proofBytes)})`}
+                  {preview.tooMany && (
+                    <span className="error-text">
+                      {' '}
+                      · An export holds up to {EXPORT_MAX_VOUCHERS}. Narrow the dates or filters.
+                    </span>
+                  )}
+                </span>
+              ))}
+          </div>
+          <FormError message={error} />
+          {notice && (
+            <div className="notice" role="status">
+              {notice}
+            </div>
+          )}
+          <div className="actions">
+            <button
+              className="btn btn-primary"
+              disabled={busy || !preview || preview.vouchers === 0 || preview.tooMany}
+              onClick={() => void create()}
+            >
+              <FileArchive size={16} aria-hidden /> {busy ? 'Starting…' : 'Create ZIP'}
+            </button>
+          </div>
+        </div>
+
+        <div className="split-rest">
+          <h2>Your exports</h2>
+          <p className="muted small">
+            ZIPs are kept for {EXPORT_KEEP_DAYS} days. A shareable link works for{' '}
+            {DOWNLOAD_LINK_HOURS} hours without signing in; making a new one stops the old one.
+          </p>
+          <div className="card table-card">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Requested</th>
+                  <th>File</th>
+                  <th>Status</th>
+                  <th className="num">Vouchers</th>
+                  <th className="num">Size</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {jobs?.map((j) => (
+                  <tr key={j.id}>
+                    <td className="nowrap">
+                      {formatWhen(j.createdAt)}
+                      <div className="muted small">As {ROLE_LABELS[j.role]}</div>
+                    </td>
+                    <td>
+                      {j.filename}
+                      <div className="muted small">
+                        {j.includeProofs ? 'PDFs and bills' : 'PDFs only'}
+                        {j.downloads > 0 &&
+                          ` · downloaded ${j.downloads} ${j.downloads === 1 ? 'time' : 'times'}`}
+                      </div>
+                      {links[j.id] && (
+                        <div className="share-link">
+                          <input
+                            readOnly
+                            aria-label="Download link"
+                            value={links[j.id]!.url}
+                            onFocus={(e) => e.target.select()}
+                          />
+                          <span className="muted small">
+                            Works until {formatWhen(links[j.id]!.expiresAt)}
+                          </span>
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <span className={`pill ${TONE[j.status]}`}>
+                        {EXPORT_STATUS_LABELS[j.status]}
+                      </span>
+                      {j.status === 'ready' && j.expiresAt && (
+                        <div className="muted small">Until {formatWhen(j.expiresAt)}</div>
+                      )}
+                      {j.error && <div className="small error-text">{j.error}</div>}
+                    </td>
+                    <td className="num">{j.vouchers ?? '—'}</td>
+                    <td className="num">{j.sizeBytes != null ? formatBytes(j.sizeBytes) : '—'}</td>
+                    <td>
+                      {j.status === 'ready' && (
+                        <div className="row-actions">
+                          <button
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => void download(j)}
+                          >
+                            <Download size={14} aria-hidden /> Download
+                          </button>
+                          <button
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => void makeLink(j)}
+                            aria-label={`Copy a download link for ${j.filename}`}
+                          >
+                            {links[j.id] ? (
+                              <Copy size={14} aria-hidden />
+                            ) : (
+                              <Link2 size={14} aria-hidden />
+                            )}{' '}
+                            {links[j.id] ? 'New link' : 'Copy link'}
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {jobs && jobs.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="empty">
+                      No exports yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </section>
   );

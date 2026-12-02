@@ -33,18 +33,20 @@ export function Profile() {
       <p className="muted">
         Ask your admin to change these details. You can add your WhatsApp number below.
       </p>
-      <div className="card">
-        <dl className="details">
-          {rows.map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
+      <div className="card-grid">
+        <div className="card">
+          <dl className="details">
+            {rows.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <WhatsAppNumber current={user.whatsappNumber} />
+        <ChangePassword hasPassword={user.hasPassword} />
       </div>
-      <WhatsAppNumber current={user.whatsappNumber} />
-      <ChangePassword hasPassword={user.hasPassword} />
     </section>
   );
 }

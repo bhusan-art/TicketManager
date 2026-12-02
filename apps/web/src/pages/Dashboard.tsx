@@ -103,9 +103,18 @@ export function Dashboard() {
       {['accounts', 'director', 'admin'].includes(role) && (
         <AccountsOverview showLinks={role === 'accounts'} />
       )}
-      {role === 'accounts' && <QueuePreview base="/verification" title="Verification queue" />}
 
-      {role === 'admin' ? <SystemStatusCard /> : <ServiceStatus />}
+      {/* The last row: the queue (or shortcuts) beside the system status, using the full width. */}
+      <div className="dash-grid dash-foot">
+        {role === 'accounts' ? (
+          <QueuePreview base="/verification" title="Verification queue" />
+        ) : role === 'manager' || role === 'director' ? (
+          <QueuePreview base="/approvals" title="Waiting for your approval" />
+        ) : (
+          <Shortcuts role={role} />
+        )}
+        {role === 'admin' ? <SystemStatusCard /> : <ServiceStatus />}
+      </div>
     </section>
   );
 }
@@ -301,7 +310,6 @@ function ApproverOverview() {
           to="/advances"
         />
       </div>
-      <QueuePreview base="/approvals" title="Waiting for your approval" />
     </>
   );
 }
@@ -323,7 +331,7 @@ function QueuePreview({ base, title }: { base: string; title: string }) {
   }, [tick]);
 
   return (
-    <section className="panel queue-panel">
+    <section className="panel queue-panel span-2">
       <header className="panel-head">
         <div>
           <h2>{title}</h2>
@@ -361,6 +369,99 @@ function QueuePreview({ base, title }: { base: string; title: string }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+const SHORTCUTS: Partial<
+  Record<Role, { to: string; label: string; sub: string; icon: LucideIcon; tone: string }[]>
+> = {
+  employee: [
+    {
+      to: '/expenses',
+      label: 'My expenses',
+      sub: 'Every claim, draft to paid',
+      icon: FileStack,
+      tone: 'c1',
+    },
+    {
+      to: '/expenses?status=draft',
+      label: 'Finish a draft',
+      sub: 'Claims not sent yet',
+      icon: FilePen,
+      tone: 'c2',
+    },
+    {
+      to: '/advances',
+      label: 'My advances',
+      sub: 'Money before a trip',
+      icon: HandCoins,
+      tone: 'c4',
+    },
+    {
+      to: '/settlements',
+      label: 'Settlements',
+      sub: 'Tag claims to an advance',
+      icon: Wallet,
+      tone: 'c6',
+    },
+  ],
+  admin: [
+    {
+      to: '/admin/users',
+      label: 'Users & roles',
+      sub: 'Add people, set managers',
+      icon: UserPlus,
+      tone: 'c1',
+    },
+    {
+      to: '/admin/categories',
+      label: 'Categories',
+      sub: 'What people can claim',
+      icon: FileStack,
+      tone: 'c2',
+    },
+    {
+      to: '/admin/projects',
+      label: 'Projects',
+      sub: 'Book spend to a project',
+      icon: Sparkles,
+      tone: 'c4',
+    },
+    {
+      to: '/admin/settings',
+      label: 'Settings',
+      sub: 'Advances and reminders',
+      icon: ShieldCheck,
+      tone: 'c6',
+    },
+  ],
+};
+
+/** Quick links for roles without a review queue. */
+function Shortcuts({ role }: { role: Role }) {
+  const items = SHORTCUTS[role] ?? [];
+  return (
+    <section className="panel span-2">
+      <header className="panel-head">
+        <div>
+          <h2>Quick start</h2>
+          <p className="muted small">The things you do most</p>
+        </div>
+      </header>
+      <ul className="shortcut-grid">
+        {items.map(({ to, label, sub, icon: Icon, tone }) => (
+          <li key={to}>
+            <Link to={to} className={`shortcut tone-${tone}`}>
+              <span className="shortcut-icon" aria-hidden>
+                <Icon size={18} />
+              </span>
+              <strong>{label}</strong>
+              <span className="muted small">{sub}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

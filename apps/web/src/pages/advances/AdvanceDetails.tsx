@@ -171,115 +171,127 @@ export function AdvanceDetails() {
       )}
       <FormError message={error} />
 
-      {a.overdue && (
-        <div className="card wide callout bad">
-          <strong>Settlement overdue since {formatDay(a.settleBy)}</strong>
-          <span className="muted small">
-            Tag the remaining claims to this advance and return any unused money.
-          </span>
+      <div className="page-split">
+        <div className="page-main">
+          {a.overdue && (
+            <div className="card wide callout bad">
+              <strong>Settlement overdue since {formatDay(a.settleBy)}</strong>
+              <span className="muted small">
+                Tag the remaining claims to this advance and return any unused money.
+              </span>
+            </div>
+          )}
+          {lastStep && (a.status === 'returned' || a.status.endsWith('_rejected')) && (
+            <div className={`card wide callout ${a.status === 'returned' ? 'warn' : 'bad'}`}>
+              <strong>
+                {lastStep.actor?.name ?? 'An approver'}{' '}
+                {a.status === 'returned'
+                  ? 'returned this request for changes'
+                  : 'rejected this request'}
+              </strong>
+              <blockquote className={`event-message ${lastStep.type}`}>
+                {lastStep.message}
+              </blockquote>
+            </div>
+          )}
+
+          {a.can.approve && (
+            <ReviewAdvance
+              key={a.version}
+              advance={a}
+              send={send}
+              busy={busy}
+              errors={fieldErrors}
+            />
+          )}
+          {a.can.disburse && (
+            <MoneyForm
+              key={`d-${a.version}`}
+              title="Pay out the advance"
+              button="Record payout"
+              max={a.approvedPaise ?? 0}
+              maxHint={`Up to the approved ${formatRupees(a.approvedPaise ?? 0)}`}
+              busy={busy}
+              errors={fieldErrors}
+              onSubmit={(body) =>
+                send(
+                  'disburse',
+                  body,
+                  `Paid out ${formatRupees(body.amountPaise)}. The advance is now open for claims.`,
+                  true,
+                )
+              }
+            />
+          )}
+
+          {money && <SettlementPanel advance={a} send={send} busy={busy} errors={fieldErrors} />}
+
+          {a.employee.id === user.id && (
+            <FollowUp<AdvanceDetail>
+              path={`/advances/${a.id}`}
+              version={a.version}
+              onSent={(next, message) => {
+                setAdvance(next);
+                setNotice(message);
+                window.scrollTo({ top: 0 });
+              }}
+            />
+          )}
+          {a.status !== 'draft' && <WhatsAppSend path={`/advances/${a.id}`} version={a.version} />}
+
+          {a.can.cancel && (
+            <CancelAdvance advance={a} send={send} busy={busy} errors={fieldErrors} />
+          )}
         </div>
-      )}
-      {lastStep && (a.status === 'returned' || a.status.endsWith('_rejected')) && (
-        <div className={`card wide callout ${a.status === 'returned' ? 'warn' : 'bad'}`}>
-          <strong>
-            {lastStep.actor?.name ?? 'An approver'}{' '}
-            {a.status === 'returned'
-              ? 'returned this request for changes'
-              : 'rejected this request'}
-          </strong>
-          <blockquote className={`event-message ${lastStep.type}`}>{lastStep.message}</blockquote>
-        </div>
-      )}
-
-      {a.can.approve && (
-        <ReviewAdvance key={a.version} advance={a} send={send} busy={busy} errors={fieldErrors} />
-      )}
-      {a.can.disburse && (
-        <MoneyForm
-          key={`d-${a.version}`}
-          title="Pay out the advance"
-          button="Record payout"
-          max={a.approvedPaise ?? 0}
-          maxHint={`Up to the approved ${formatRupees(a.approvedPaise ?? 0)}`}
-          busy={busy}
-          errors={fieldErrors}
-          onSubmit={(body) =>
-            send(
-              'disburse',
-              body,
-              `Paid out ${formatRupees(body.amountPaise)}. The advance is now open for claims.`,
-              true,
-            )
-          }
-        />
-      )}
-
-      {money && <SettlementPanel advance={a} send={send} busy={busy} errors={fieldErrors} />}
-
-      {a.employee.id === user.id && (
-        <FollowUp<AdvanceDetail>
-          path={`/advances/${a.id}`}
-          version={a.version}
-          onSent={(next, message) => {
-            setAdvance(next);
-            setNotice(message);
-            window.scrollTo({ top: 0 });
-          }}
-        />
-      )}
-      {a.status !== 'draft' && <WhatsAppSend path={`/advances/${a.id}`} version={a.version} />}
-
-      {a.can.cancel && <CancelAdvance advance={a} send={send} busy={busy} errors={fieldErrors} />}
-
-      <div className="detail-grid">
-        <div className="card wide">
-          <h2>Details</h2>
-          <dl className="details">
-            <dt>Employee</dt>
-            <dd>
-              {a.employee.name}
-              {a.employee.employeeCode && ` (${a.employee.employeeCode})`}
-            </dd>
-            <dt>Department</dt>
-            <dd>{a.department?.name ?? '—'}</dd>
-            <dt>Requested</dt>
-            <dd>{formatRupees(a.requestedPaise)}</dd>
-            {a.approvedPaise !== null && (
-              <>
-                <dt>Approved</dt>
-                <dd>
-                  <strong>{formatRupees(a.approvedPaise)}</strong>
-                </dd>
-              </>
-            )}
-            <dt>Expected expense date</dt>
-            <dd>{formatDay(a.expectedDate)}</dd>
-            {a.settleBy && (
-              <>
-                <dt>Settle by</dt>
-                <dd>{formatDay(a.settleBy)}</dd>
-              </>
-            )}
-            <dt>Status</dt>
-            <dd>{ADVANCE_STATUS_LABELS[a.status]}</dd>
-            {a.notes && (
-              <>
-                <dt>Details</dt>
-                <dd className="wrap">{a.notes}</dd>
-              </>
-            )}
-            {a.cancelReason && (
-              <>
-                <dt>Cancelled because</dt>
-                <dd>{a.cancelReason}</dd>
-              </>
-            )}
-          </dl>
-        </div>
-        <AdvanceTimeline events={a.events} />
+        <aside className="page-side">
+          <div className="card wide">
+            <h2>Details</h2>
+            <dl className="details">
+              <dt>Employee</dt>
+              <dd>
+                {a.employee.name}
+                {a.employee.employeeCode && ` (${a.employee.employeeCode})`}
+              </dd>
+              <dt>Department</dt>
+              <dd>{a.department?.name ?? '—'}</dd>
+              <dt>Requested</dt>
+              <dd>{formatRupees(a.requestedPaise)}</dd>
+              {a.approvedPaise !== null && (
+                <>
+                  <dt>Approved</dt>
+                  <dd>
+                    <strong>{formatRupees(a.approvedPaise)}</strong>
+                  </dd>
+                </>
+              )}
+              <dt>Expected expense date</dt>
+              <dd>{formatDay(a.expectedDate)}</dd>
+              {a.settleBy && (
+                <>
+                  <dt>Settle by</dt>
+                  <dd>{formatDay(a.settleBy)}</dd>
+                </>
+              )}
+              <dt>Status</dt>
+              <dd>{ADVANCE_STATUS_LABELS[a.status]}</dd>
+              {a.notes && (
+                <>
+                  <dt>Details</dt>
+                  <dd className="wrap">{a.notes}</dd>
+                </>
+              )}
+              {a.cancelReason && (
+                <>
+                  <dt>Cancelled because</dt>
+                  <dd>{a.cancelReason}</dd>
+                </>
+              )}
+            </dl>
+          </div>
+          <AdvanceTimeline events={a.events} />
+          {a.submittedAt && <ClaimChat key={a.id} path={`/advances/${a.id}`} label="advance" />}
+        </aside>
       </div>
-
-      {a.submittedAt && <ClaimChat key={a.id} path={`/advances/${a.id}`} label="advance" />}
     </section>
   );
 }
