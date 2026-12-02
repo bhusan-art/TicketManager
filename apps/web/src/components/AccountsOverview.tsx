@@ -22,6 +22,18 @@ const shortMonth = (key: string) => {
   return monthLabel.format(new Date(y!, m! - 1, 1));
 };
 
+const longMonth = new Intl.DateTimeFormat('en-IN', { month: 'long' });
+const monthName = (key: string) => {
+  const [y, m] = key.split('-').map(Number);
+  return longMonth.format(new Date(y!, m! - 1, 1));
+};
+/** The month before a YYYY-MM key, as a key. */
+const previousMonth = (key: string) => {
+  const [y, m] = key.split('-').map(Number);
+  const d = new Date(y!, m! - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+
 /** First day of the month five months back: the same six months as the monthly chart. */
 function sixMonthsAgo() {
   const d = new Date();
@@ -70,12 +82,17 @@ export function AccountsOverview({ showLinks }: { showLinks: boolean }) {
   if (error) return <FormError message={error} />;
   if (!data) return <p className="page-loading">Loading…</p>;
 
+  const thisMonth = monthName(data.month);
+  const lastMonth = monthName(previousMonth(data.month));
+
   const cards: {
     label: string;
     count: number;
     amountPaise: number;
     to: string;
     hint: [string, string];
+    /** Last month's figure, shown under this month's so a quiet new month doesn't look stuck. */
+    before?: { count: number; amountPaise: number };
     icon: LucideIcon;
     tone: string;
   }[] = [
@@ -96,10 +113,11 @@ export function AccountsOverview({ showLinks }: { showLinks: boolean }) {
       tone: 'c3',
     },
     {
-      label: 'Paid this month',
+      label: `Paid in ${thisMonth}`,
       ...data.paidThisMonth,
       to: '/payments?view=paid',
       hint: ['payment', 'payments'],
+      before: data.paidLastMonth,
       icon: BadgeCheck,
       tone: 'c1',
     },
@@ -119,10 +137,11 @@ export function AccountsOverview({ showLinks }: { showLinks: boolean }) {
       tone: data.openAdvances.overdue > 0 ? 'warn' : 'c2',
     },
     {
-      label: 'Claimed this month',
+      label: `Claimed in ${thisMonth}`,
       ...data.claimedThisMonth,
       to: '/reports',
       hint: ['voucher', 'vouchers'],
+      before: data.claimedLastMonth,
       icon: ReceiptIndianRupee,
       tone: 'c6',
     },
@@ -163,7 +182,19 @@ export function AccountsOverview({ showLinks }: { showLinks: boolean }) {
             key={c.label}
             label={c.label}
             value={formatRupees(c.amountPaise)}
-            sub={`${c.count} ${c.hint[c.count === 1 ? 0 : 1]}`}
+            sub={
+              c.before ? (
+                <>
+                  {c.count} {c.hint[c.count === 1 ? 0 : 1]}
+                  <span className="kpi-before">
+                    {lastMonth}: {formatRupees(c.before.amountPaise)} · {c.before.count}{' '}
+                    {c.hint[c.before.count === 1 ? 0 : 1]}
+                  </span>
+                </>
+              ) : (
+                `${c.count} ${c.hint[c.count === 1 ? 0 : 1]}`
+              )
+            }
             icon={c.icon}
             tone={c.tone}
             to={showLinks ? c.to : undefined}

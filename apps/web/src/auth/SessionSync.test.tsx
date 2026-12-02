@@ -14,10 +14,13 @@ const neha = makeUser({
   activeRole: 'accounts',
 });
 const dashboard = {
+  month: '2026-12',
   toVerify: { count: 0, amountPaise: 0 },
   awaitingPayment: { count: 1, amountPaise: 720_000 },
   paidThisMonth: { count: 0, amountPaise: 0 },
+  paidLastMonth: { count: 1, amountPaise: 5_000_000 },
   claimedThisMonth: { count: 1, amountPaise: 720_000 },
+  claimedLastMonth: { count: 1, amountPaise: 5_000_000 },
   openAdvances: { count: 0, amountPaise: 0, overdue: 0 },
   liabilityAging: [],
   monthly: [],
