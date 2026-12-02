@@ -744,6 +744,13 @@ h2 {
   color: var(--muted);
 }
 
+/* Last month's figure under a monthly tile, so a new month at ₹0 doesn't look stuck. */
+.kpi-before {
+  display: block;
+  margin-top: 0.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .dash-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

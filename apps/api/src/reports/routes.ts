@@ -40,6 +40,7 @@ export async function getAccountsDashboard(db: Db, now = new Date()): Promise<Ac
   const today = todayIso(now);
   const month = today.slice(0, 7);
   const months = lastMonths(today);
+  const lastMonth = months[months.length - 2]!;
 
   const [head] = await rows<Record<string, string>>(
     db,
@@ -51,13 +52,21 @@ export async function getAccountsDashboard(db: Db, now = new Date()): Promise<Ac
       count(*) filter (where submitted_at is not null and approval_status <> 'cancelled'
         and to_char(submitted_at at time zone ${TZ}, 'YYYY-MM') = ${month}) as claimed_n,
       coalesce(sum(total_paise) filter (where submitted_at is not null and approval_status <> 'cancelled'
-        and to_char(submitted_at at time zone ${TZ}, 'YYYY-MM') = ${month}), 0) as claimed_amt
+        and to_char(submitted_at at time zone ${TZ}, 'YYYY-MM') = ${month}), 0) as claimed_amt,
+      count(*) filter (where submitted_at is not null and approval_status <> 'cancelled'
+        and to_char(submitted_at at time zone ${TZ}, 'YYYY-MM') = ${lastMonth}) as claimed_prev_n,
+      coalesce(sum(total_paise) filter (where submitted_at is not null and approval_status <> 'cancelled'
+        and to_char(submitted_at at time zone ${TZ}, 'YYYY-MM') = ${lastMonth}), 0) as claimed_prev_amt
     from vouchers`,
   );
   const [paid] = await rows<Record<string, string>>(
     db,
-    sql`select count(*) as n, coalesce(sum(amount_paise), 0) as amt from payments
-      where reversed_at is null and to_char(paid_on, 'YYYY-MM') = ${month}`,
+    sql`select
+        count(*) filter (where to_char(paid_on, 'YYYY-MM') = ${month}) as n,
+        coalesce(sum(amount_paise) filter (where to_char(paid_on, 'YYYY-MM') = ${month}), 0) as amt,
+        count(*) filter (where to_char(paid_on, 'YYYY-MM') = ${lastMonth}) as prev_n,
+        coalesce(sum(amount_paise) filter (where to_char(paid_on, 'YYYY-MM') = ${lastMonth}), 0) as prev_amt
+      from payments where reversed_at is null`,
   );
   const aging = await rows<{ bucket: string; n: string; amt: string }>(
     db,
@@ -95,10 +104,13 @@ export async function getAccountsDashboard(db: Db, now = new Date()): Promise<Ac
   const lookup = (list: { month: string; amt: string }[], m: string) =>
     n(list.find((r) => r.month === m)?.amt);
   return {
+    month,
     toVerify: { count: n(head!.verify_n), amountPaise: n(head!.verify_amt) },
     awaitingPayment: { count: n(head!.due_n), amountPaise: n(head!.due_amt) },
     paidThisMonth: { count: n(paid!.n), amountPaise: n(paid!.amt) },
     claimedThisMonth: { count: n(head!.claimed_n), amountPaise: n(head!.claimed_amt) },
+    paidLastMonth: { count: n(paid!.prev_n), amountPaise: n(paid!.prev_amt) },
+    claimedLastMonth: { count: n(head!.claimed_prev_n), amountPaise: n(head!.claimed_prev_amt) },
     openAdvances: { count: n(adv!.n), amountPaise: n(adv!.amt), overdue: n(adv!.overdue) },
     liabilityAging: (['0-7', '8-30', '31-60', '60+'] as const).map((bucket) => {
       const r = aging.find((a) => a.bucket === bucket);
