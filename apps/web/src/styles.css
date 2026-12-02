@@ -2588,9 +2588,6 @@ tr.reversed td.num {
   .voucher-form > * {
     grid-column: 1 / -1;
   }
-  .voucher-form > div.line-card {
-    grid-column: auto;
-  }
   .voucher-form > .btn-secondary,
   .voucher-form > .check {
     justify-self: start;
@@ -2660,4 +2657,91 @@ tr.reversed td.num {
 
 .form-grid > h2 {
   grid-column: 1 / -1;
+}
+
+/* Attachments step: the bill cards, with a checklist of every expense beside them. */
+.proof-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.proof-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.proof-list > .card,
+.proof-layout > .card {
+  margin: 0;
+}
+
+.proof-summary h2 {
+  margin: 0 0 0.15rem;
+}
+
+.proof-checklist {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.proof-checklist li {
+  display: grid;
+  grid-template-columns: 1.75rem 1fr;
+  gap: 0.6rem;
+  align-items: start;
+}
+
+.proof-dot {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--warn-strong);
+  background: color-mix(in srgb, var(--warn-strong) 15%, transparent);
+}
+
+.proof-checklist li.done .proof-dot,
+.proof-checklist li.nobill .proof-dot {
+  color: var(--on-primary);
+  background: linear-gradient(135deg, var(--c1), var(--c4));
+}
+
+.proof-item {
+  display: grid;
+  min-width: 0;
+}
+
+.proof-item .small {
+  overflow-wrap: anywhere;
+}
+
+.proof-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.75rem 0;
+  margin-bottom: 0.5rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.proof-total strong {
+  font-size: 1.2rem;
+}
+
+@media (max-width: 900px) {
+  .proof-layout {
+    grid-template-columns: 1fr;
+  }
 }

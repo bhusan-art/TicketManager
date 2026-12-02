@@ -785,24 +785,67 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
             Attach the bill for each expense: PDF, JPG, PNG or WEBP, up to 10 MB each. If you have
             no bill, say why.
           </p>
-          {lines.map((line, i) => (
-            <ProofCard
-              key={line.key}
-              index={i}
-              line={line}
-              categoryName={categoryName(line.categoryId)}
-              busy={busy}
-              error={err(`lines.${i}.proof`) ?? err(`lines.${i}.missingProofReason`)}
-              onUpload={(file) => void upload(line, file)}
-              onRemove={(a) => void removeAttachment(line, a)}
-              onOpen={(a) =>
-                void fetchFile(`/vouchers/${voucher.id}/attachments/${a.id}`, 'open').catch(
-                  (e: unknown) => fail(e, 'Could not open the file'),
-                )
-              }
-              onChange={(change) => updateLine(line.key, change)}
-            />
-          ))}
+          <div className="proof-layout">
+            <div className="proof-list">
+              {lines.map((line, i) => (
+                <ProofCard
+                  key={line.key}
+                  index={i}
+                  line={line}
+                  categoryName={categoryName(line.categoryId)}
+                  busy={busy}
+                  error={err(`lines.${i}.proof`) ?? err(`lines.${i}.missingProofReason`)}
+                  onUpload={(file) => void upload(line, file)}
+                  onRemove={(a) => void removeAttachment(line, a)}
+                  onOpen={(a) =>
+                    void fetchFile(`/vouchers/${voucher.id}/attachments/${a.id}`, 'open').catch(
+                      (e: unknown) => fail(e, 'Could not open the file'),
+                    )
+                  }
+                  onChange={(change) => updateLine(line.key, change)}
+                />
+              ))}
+            </div>
+            <aside className="card proof-summary" aria-label="Bills checklist">
+              <h2>Bills checklist</h2>
+              <p className="muted small">
+                {lines.filter((l) => l.attachments.length > 0 || l.noBill).length} of {lines.length}{' '}
+                {lines.length === 1 ? 'expense' : 'expenses'} ready
+              </p>
+              <ul className="proof-checklist">
+                {lines.map((l, i) => {
+                  const state = l.attachments.length > 0 ? 'done' : l.noBill ? 'nobill' : 'missing';
+                  return (
+                    <li key={l.key} className={state}>
+                      <span className="proof-dot" aria-hidden>
+                        {state === 'missing' ? i + 1 : '✓'}
+                      </span>
+                      <span className="proof-item">
+                        <strong>
+                          {categoryName(l.categoryId)} · {formatRupees(parseRupees(l.amount) ?? 0)}
+                        </strong>
+                        <span className="muted small">
+                          {state === 'done'
+                            ? `${l.attachments.length} ${l.attachments.length === 1 ? 'file' : 'files'} attached`
+                            : state === 'nobill'
+                              ? `No bill: ${l.missingProofReason || 'reason needed'}`
+                              : 'Bill needed'}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="proof-total">
+                <span className="muted">Total</span>
+                <strong>{formatRupees(total)}</strong>
+              </div>
+              <p className="muted small">
+                Clear photos or PDFs help Accounts check your claim faster. Without a bill, say why;
+                Accounts will see it.
+              </p>
+            </aside>
+          </div>
           <StepActions>
             <button className="btn btn-secondary" disabled={busy} onClick={() => goTo('details')}>
               ← Back
