@@ -164,6 +164,13 @@ Every endpoint in later phases follows these.
 
 - **Nobody signs up.** An admin creates each user (Users & roles) and the user gets an invite email
   to set a password (link valid 7 days). Admins can resend it, which also works as a reset.
+- **Import from CSV.** Users & roles > **Import from CSV** adds people and changes emails in bulk.
+  Download the current users, type each real address in `email` (leave `current_email` as is),
+  upload, check the preview, then import. Rows match by `current_email`, then `employee_code`, then
+  `email`; blank cells keep today's value; nothing is saved unless every row is valid. New people,
+  and people whose email changed who never set a password, get a set-password email.
+- **Changing an email** (form or import) unlinks the old Google account; the next Google sign-in
+  with the new address links again. Passwords keep working with the new address.
 - **Email and password.** Passwords are hashed with Argon2id and need 8+ characters, an uppercase
   letter, a number and a symbol. Five wrong passwords lock the account for 15 minutes.
   "Forgot password" emails a reset link valid for 1 hour.

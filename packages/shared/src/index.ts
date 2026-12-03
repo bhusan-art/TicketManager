@@ -18,3 +18,4 @@ export * from './projects.js';
 export * from './search.js';
 export * from './chat.js';
 export * from './recordVoucher.js';
+export * from './userImport.js';

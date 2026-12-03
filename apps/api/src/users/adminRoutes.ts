@@ -1,6 +1,10 @@
 import {
   createUserSchema,
   departmentSchema,
+  formatWhatsApp,
+  importUsersSchema,
+  toCsv,
+  USER_IMPORT_COLUMNS,
   listUsersQuerySchema,
   paginationQuerySchema,
   updateDepartmentSchema,
@@ -21,6 +25,7 @@ import { paginate } from '../http/pagination.js';
 import { parseBody, parseParams, parseQuery } from '../http/validate.js';
 import { inviteEmail } from '../mail/templates.js';
 import type { Services } from '../services.js';
+import { importUsers } from './import.js';
 import { getUserSummary, managers, toUserSummary, userWithRefs } from './queries.js';
 import {
   assertContractualHasManager,
@@ -31,6 +36,15 @@ import {
 } from './rules.js';
 
 const idParams = z.object({ id: z.uuid() });
+
+/**
+ * A WhatsApp number Excel keeps as text and the import reads back: "91 98765 43210", or
+ * "00 447700900123" abroad (a leading + would be read as a formula).
+ */
+const spreadsheetPhone = (digits: string) => {
+  const formatted = formatWhatsApp(digits);
+  return formatted.startsWith('+91 ') ? formatted.slice(1) : `00 ${digits}`;
+};
 
 /** Admin screens: users, roles, departments and reporting managers. Admin role only. */
 export function adminRouter(services: Services) {
@@ -79,6 +93,51 @@ export function adminRouter(services: Services) {
       count: () => db.$count(users, condition),
     });
     res.json({ data: result.data.map(toUserSummary), meta: result.meta });
+  });
+
+  /** Everyone as a CSV in the import layout, so an admin can edit emails and re-import it. */
+  router.get('/users/export', async (_req, res) => {
+    const rows = await userWithRefs(db).orderBy(asc(users.name));
+    const emailById = new Map(
+      (await db.select({ id: users.id, email: users.email }).from(users)).map((u) => [
+        u.id,
+        u.email,
+      ]),
+    );
+    const csv = toCsv([
+      [...USER_IMPORT_COLUMNS],
+      ...rows.map((u) => [
+        u.email,
+        u.email,
+        u.name,
+        u.employeeCode ?? '',
+        u.designation ?? '',
+        u.whatsappNumber ? spreadsheetPhone(u.whatsappNumber) : '',
+        u.employmentType,
+        u.departmentName ?? '',
+        u.managerId ? (emailById.get(u.managerId) ?? '') : '',
+        u.roles.join(';'),
+      ]),
+    ]);
+    res.json({ csv, count: rows.length });
+  });
+
+  /** Adds and updates users from CSV rows. Without `apply` it only reports what would happen. */
+  router.post('/users/import', async (req, res) => {
+    const input = parseBody(importUsersSchema, req);
+    const { result, inviteIds } = await importUsers(db, input, {
+      userId: req.auth!.userId,
+      role: req.auth!.activeRole,
+      req,
+    });
+    let sent = 0;
+    for (const id of inviteIds) {
+      const [user] = await db.select().from(users).where(eq(users.id, id));
+      if (!user) continue;
+      await sendInvite(user.id, user.email, user.name);
+      sent += 1;
+    }
+    res.json({ ...result, invitesSent: sent });
   });
 
   router.get('/users/:id', async (req, res) => {
@@ -175,6 +234,8 @@ export function adminRouter(services: Services) {
 
       const changes = {
         ...(input.email !== undefined && { email: input.email }),
+        // Google sign-in is tied to the old address; the new one links on its next sign-in.
+        ...(input.email !== undefined && input.email !== before.email && { googleSub: null }),
         ...(input.name !== undefined && { name: input.name }),
         ...(input.employeeCode !== undefined && { employeeCode: input.employeeCode }),
         ...(input.designation !== undefined && { designation: input.designation }),
