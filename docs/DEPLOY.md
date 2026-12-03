@@ -93,7 +93,7 @@ The API refuses to start over HTTPS while the example secrets are still there.
 | `BOOTSTRAP_ADMIN_EMAIL`    | Your email                                                                                            |
 | `BOOTSTRAP_ADMIN_PASSWORD` | A strong temporary password; you change it after the first sign-in                                    |
 | `SMTP_*`, `MAIL_FROM`      | Your mailbox, e.g. Gmail with an app password (step by step: [EMAIL.md](EMAIL.md))                    |
-| `GOOGLE_CLIENT_*`          | Optional; see the README section on Google sign-in                                                    |
+| `GOOGLE_CLIENT_*`          | Optional; see [GOOGLE_SIGNIN.md](GOOGLE_SIGNIN.md)                                                    |
 | `TZ`, `BACKUP_*`           | When backups run and how long they are kept (defaults: 02:30 IST, 14 days)                            |
 
 If you edit it by hand, `chmod 600 .env` so only you can read it.
@@ -159,7 +159,7 @@ The first build takes several minutes. Then open `https://expenses.yourcompany.c
 
 For Google sign-in, add `https://expenses.yourcompany.com` as an authorized JavaScript origin
 and `https://expenses.yourcompany.com/api/v1/auth/google/callback` as a redirect URI in the
-Google Cloud console.
+Google Cloud console (full steps: [GOOGLE_SIGNIN.md](GOOGLE_SIGNIN.md)).
 
 ## 7. Backups
 
