@@ -99,6 +99,7 @@ export function voucherPaymentsRouter({ db }: Services) {
             paidOn: input.paidOn,
             mode: input.mode,
             reference: input.reference ?? null,
+            bank: input.bank ?? null,
             note: input.note ?? null,
             recordedBy: req.auth!.userId,
           })

@@ -33,8 +33,9 @@ export function PaymentPanel({
   const canReverse = user.activeRole === 'accounts' && v.employee.id !== user.id;
   const [amount, setAmount] = useState(paiseToInput(v.outstandingPaise));
   const [paidOn, setPaidOn] = useState(todayIso());
-  const [mode, setMode] = useState<PaymentMode>('bank_transfer');
+  const [mode, setMode] = useState<PaymentMode>(v.preferredPaymentMode ?? 'bank_transfer');
   const [reference, setReference] = useState('');
+  const [bank, setBank] = useState('');
   const [note, setNote] = useState('');
   const [reversing, setReversing] = useState<Payment | null>(null);
   const [reason, setReason] = useState('');
@@ -77,7 +78,14 @@ export function PaymentPanel({
     const full = amountPaise === v.outstandingPaise;
     void send(
       'payments',
-      { amountPaise, paidOn, mode, reference: refLabel ? reference : null, note },
+      {
+        amountPaise,
+        paidOn,
+        mode,
+        reference: refLabel ? reference : null,
+        bank: mode === 'cash' ? null : bank,
+        note,
+      },
       full
         ? `Paid ${formatRupees(amountPaise)}. The voucher is paid in full.`
         : `Recorded ${formatRupees(amountPaise)}. ${formatRupees(v.outstandingPaise - amountPaise)} is still outstanding.`,
@@ -142,6 +150,7 @@ export function PaymentPanel({
                 <td>
                   {PAYMENT_MODE_LABELS[p.mode]}
                   {p.reference && <div className="muted small mono">{p.reference}</div>}
+                  {p.bank && <div className="muted small">{p.bank}</div>}
                   {p.reversedAt && (
                     <div className="field-error">
                       Reversed {formatWhen(p.reversedAt)}
@@ -250,7 +259,21 @@ export function PaymentPanel({
                 />
               </Field>
             )}
-            <Field label="Note" hint="Optional">
+            {mode !== 'cash' && (
+              <Field
+                label="Bank"
+                error={fieldErrors.bank}
+                hint="Printed on the Record Voucher with the cheque or reference number"
+              >
+                <input
+                  value={bank}
+                  maxLength={80}
+                  placeholder="e.g. HDFC Bank"
+                  onChange={(e) => setBank(e.target.value)}
+                />
+              </Field>
+            )}
+            <Field label="Note" hint="Optional, for Accounts only. Not printed on the voucher.">
               <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
             </Field>
           </div>

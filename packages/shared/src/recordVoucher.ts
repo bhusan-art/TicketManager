@@ -19,15 +19,24 @@ const dateOf = (iso: string | null) => (iso ? dateFormat.format(new Date(iso)) :
 const day = (iso: string | null) =>
   iso ? dateFormat.format(new Date(`${iso}T12:00:00+05:30`)) : '-';
 
-/** "Cheque · No. 104233 · 28 Nov 2026", from the latest payment that wasn't reversed. */
+/**
+ * "Cash/Cheque" and "Cheque No. with Date & Bank": from the latest payment that wasn't reversed,
+ * e.g. { mode: "Cheque", detail: "No. 104233, 28 Nov 2026, HDFC Bank" }. Before any payment,
+ * the mode the employee asked for and no detail. The payment's free-text note is not printed.
+ */
 export function paymentText(v: VoucherDetail): { mode: string; detail: string } {
   const paid = v.payments.filter((p) => !p.reversedAt);
   const last = paid[paid.length - 1];
-  if (!last) return { mode: '', detail: '' };
+  if (!last) {
+    return {
+      mode: v.preferredPaymentMode ? PAYMENT_MODE_LABELS[v.preferredPaymentMode] : '',
+      detail: '',
+    };
+  }
   const parts = [
     last.reference ? (last.mode === 'cheque' ? `No. ${last.reference}` : last.reference) : '',
     day(last.paidOn),
-    last.note ?? '',
+    last.bank ?? '',
   ].filter(Boolean);
   const mode =
     paid.length > 1
@@ -41,27 +50,34 @@ export interface Signatory {
   at: string;
 }
 
-/** Who checked (the manager) and who approved (Accounts or the Director), from the timeline. */
+/**
+ * The voucher's signatures. Prepared By is always the employee whose claim it is (even when
+ * Accounts typed in a paper claim). Checked By and Approved By are Accounts: Checked By is the
+ * Accounts user who approved the claim, Approved By the Director where one approved (an Accounts
+ * user's own claim), otherwise the Accounts user who recorded the payment.
+ */
 export function signatories(v: VoucherDetail): {
   prepared: Signatory;
   checked: Signatory | null;
   approved: Signatory | null;
 } {
   const approvals = v.events.filter((e) => e.type === 'approved' && e.actor);
-  const checked = [...approvals].reverse().find((e) => e.actorRole === 'manager');
-  const approvedEvent = [...approvals]
-    .reverse()
-    .find((e) => e.actorRole === 'accounts' || e.actorRole === 'director');
+  const checkedEvent = [...approvals].reverse().find((e) => e.actorRole === 'accounts');
+  const directorEvent = [...approvals].reverse().find((e) => e.actorRole === 'director');
   const isApproved = v.approvalStatus === 'approved' || v.approvalStatus === 'partially_approved';
+  const paid = v.payments.filter((p) => !p.reversedAt && p.recordedBy);
+  const payment = paid[paid.length - 1];
+  const approved: Signatory | null = !isApproved
+    ? null
+    : directorEvent
+      ? { name: directorEvent.actor!.name, at: dateOf(directorEvent.at) }
+      : payment
+        ? { name: payment.recordedBy!.name, at: day(payment.paidOn) }
+        : null;
   return {
-    prepared: v.enteredBy
-      ? { name: v.enteredBy.name, at: dateOf(v.submittedAt ?? v.createdAt) }
-      : { name: v.employee.name, at: dateOf(v.submittedAt) },
-    checked: checked ? { name: checked.actor!.name, at: dateOf(checked.at) } : null,
-    approved:
-      isApproved && approvedEvent
-        ? { name: approvedEvent.actor!.name, at: dateOf(approvedEvent.at) }
-        : null,
+    prepared: { name: v.employee.name, at: dateOf(v.submittedAt ?? v.createdAt) },
+    checked: checkedEvent ? { name: checkedEvent.actor!.name, at: dateOf(checkedEvent.at) } : null,
+    approved,
   };
 }
 
@@ -104,9 +120,11 @@ export function recordVoucherView(v: VoucherDetail): RecordVoucherView {
     totalPaise: total,
     rupeesWords: rupeesInWords(total).replace(/^Rupees\s+/, ''),
     categories: amounts.map((a) => a.name).join(', '),
-    particulars: [v.project?.name ?? '', ...v.lines.map((l) => l.description ?? '')]
-      .filter(Boolean)
-      .join('; '),
+    particulars:
+      v.particulars ||
+      [v.project?.name ?? '', ...v.lines.map((l) => l.description ?? '')]
+        .filter(Boolean)
+        .join('; '),
     payment: paymentText(v),
     payee: v.employee.employeeCode
       ? `${v.employee.name} (${v.employee.employeeCode})`
