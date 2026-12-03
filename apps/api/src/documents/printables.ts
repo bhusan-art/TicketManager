@@ -138,8 +138,8 @@ export const BLANK_FORM_LINES = 12;
  * Accounts types it into TicketManager later.
  */
 export function renderBlankClaimForm(user: AuthUser, categoryNames: string[]): Promise<Buffer> {
-  const { doc, done, left, width, bottom } = start('Expense claim form (paper)', user.name);
-  header(doc, left, width, 'Expense Claim Form', 'Paper claim', 'Claim no. given by Accounts');
+  const { doc, done, left, width, bottom } = start('Expense claim form (manual)', user.name);
+  header(doc, left, width, 'Expense Claim Form', 'Manual claim', 'Claim no. given by Accounts');
   doc.moveDown(0.2);
 
   facts(doc, left, width, [
@@ -261,7 +261,7 @@ export function renderBlankClaimForm(user: AuthUser, categoryNames: string[]): P
     'Reporting manager',
     'Accounts',
   ]);
-  footer(doc, left, width, `Printed ${stamp()} from TicketManager · paper claim form`);
+  footer(doc, left, width, `Printed ${stamp()} from TicketManager · manual claim form`);
   doc.end();
   return done;
 }

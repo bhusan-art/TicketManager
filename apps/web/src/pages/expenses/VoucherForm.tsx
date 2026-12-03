@@ -302,7 +302,7 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
     setFieldErrors({});
     if (paper && !voucher && !claimantId) {
       setFieldErrors({ employeeId: 'Choose whose claim this is' });
-      setError('Choose the employee this paper claim belongs to.');
+      setError('Choose the employee this manual claim belongs to.');
       return null;
     }
     const { lines: input, errors } = toInput(lines);
@@ -486,16 +486,16 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
   return (
     <section>
       <Link
-        to={voucher ? `/expenses/${voucher.id}` : paper ? '/paper-claims' : '/expenses'}
+        to={voucher ? `/expenses/${voucher.id}` : paper ? '/manual-claims' : '/expenses'}
         className="back-link"
       >
-        ← {voucher ? 'Back to voucher' : paper ? 'Paper claims' : 'My expenses'}
+        ← {voucher ? 'Back to voucher' : paper ? 'Manual claims' : 'My expenses'}
       </Link>
       <div className="page-head">
         <div>
           <h1>
             {forSomeoneElse
-              ? `Paper claim${voucher ? ` for ${voucher.employee.name}` : ''}`
+              ? `Manual claim${voucher ? ` for ${voucher.employee.name}` : ''}`
               : voucher
                 ? 'Edit expense'
                 : 'Submit expense'}
@@ -535,7 +535,7 @@ export function VoucherForm({ paper = false }: { paper?: boolean } = {}) {
           <div className="card wide">
             {paper && !voucher && (
               <div className="claimant-pick">
-                <Field label="Employee" error={err('employeeId')} hint="Whose paper claim this is">
+                <Field label="Employee" error={err('employeeId')} hint="Whose manual claim this is">
                   <input
                     type="search"
                     placeholder="Search by name or employee code"

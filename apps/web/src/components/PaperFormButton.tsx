@@ -17,7 +17,7 @@ export function PaperFormButton() {
           setBusy(true);
           setError(null);
           try {
-            await fetchFile('/forms/claim.pdf', 'save', 'paper-claim-form.pdf');
+            await fetchFile('/forms/claim.pdf', 'save', 'manual-claim-form.pdf');
           } catch (e) {
             setError(e instanceof ApiError ? e.message : 'Could not download the form');
           } finally {
@@ -25,7 +25,7 @@ export function PaperFormButton() {
           }
         }}
       >
-        <FileDown size={16} aria-hidden /> Paper claim form
+        <FileDown size={16} aria-hidden /> Manual claim form
       </button>
       {error && (
         <span className="error-text small" role="alert">

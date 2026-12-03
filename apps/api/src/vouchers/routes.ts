@@ -226,7 +226,7 @@ export function vouchersRouter({ db }: Services) {
     const filters = parseQuery(listVouchersQuerySchema, req);
     // Accounts can list the paper claims they typed in for others instead of their own.
     if (filters.entered && req.auth!.activeRole !== 'accounts') {
-      throw forbidden('Switch to the Accounts role to see paper claims');
+      throw forbidden('Switch to the Accounts role to see manual claims');
     }
     const where: SQL[] = [
       filters.entered
@@ -283,7 +283,7 @@ export function vouchersRouter({ db }: Services) {
   /** Accounts: people to type a paper claim in for (active, not themselves). */
   router.get('/claimants', async (req, res) => {
     if (req.auth!.activeRole !== 'accounts') {
-      throw forbidden('Switch to the Accounts role to enter paper claims');
+      throw forbidden('Switch to the Accounts role to enter manual claims');
     }
     const { search } = parseQuery(z.object({ search: z.string().trim().max(100).optional() }), req);
     const where: (SQL | undefined)[] = [

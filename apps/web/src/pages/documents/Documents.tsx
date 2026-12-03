@@ -1,4 +1,5 @@
 import {
+  APP_TIME_ZONE,
   DOWNLOAD_LINK_HOURS,
   EXPORT_KEEP_DAYS,
   EXPORT_MAX_VOUCHERS,
@@ -15,7 +16,7 @@ import {
   type Paginated,
   type Ref,
 } from '@ticketmanager/shared';
-import { Copy, Download, FileArchive, Link2 } from 'lucide-react';
+import { CalendarRange, Copy, Download, FileArchive, FileText, Link2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useUser } from '../../auth/AuthContext';
 import { ProjectSelect, useProjects } from '../../components/ProjectFilter';
@@ -67,6 +68,44 @@ function toFilters(f: Form): ExportFilters {
   return out as ExportFilters;
 }
 
+/** "2026-12-01" moved by `days`, without time-zone shifts. */
+function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+const shortDay = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+const longDay = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+export interface Week {
+  from: string;
+  to: string;
+  label: string;
+}
+
+/** The last `count` weeks, Monday to Sunday in Indian time, this week first. */
+export function recentWeeks(count = 12, now = new Date()): Week[] {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE }).format(now);
+  const dow = new Date(`${today}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+  const monday = addDays(today, -((dow + 6) % 7));
+  return Array.from({ length: count }, (_, i) => {
+    const from = addDays(monday, -7 * i);
+    const to = addDays(from, 6);
+    const range = `${shortDay.format(new Date(`${from}T00:00:00Z`))} to ${longDay.format(new Date(`${to}T00:00:00Z`))}`;
+    const label = i === 0 ? `This week (${range})` : i === 1 ? `Last week (${range})` : range;
+    return { from, to, label };
+  });
+}
+
 /** Bulk ZIP exports of vouchers and their bills, and the person's export history. */
 export function Documents() {
   const user = useUser();
@@ -82,6 +121,14 @@ export function Documents() {
   const [links, setLinks] = useState<Record<string, DownloadLink>>({});
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
+  const [weeks] = useState(() => recentWeeks());
+  // Last week is the one a weekly statement is usually made for.
+  const [weekIndex, setWeekIndex] = useState(1);
+  const week = weeks[weekIndex]!;
+  const [weekCount, setWeekCount] = useState<{ from: string; preview: ExportPreview } | null>(null);
+  // Only the count for the week on screen.
+  const weekPreview = weekCount?.from === week.from ? weekCount.preview : null;
+  const [weekBusy, setWeekBusy] = useState(false);
 
   useEffect(() => {
     if (!seesAll) return;
@@ -109,6 +156,51 @@ export function Documents() {
       clearTimeout(timer);
     };
   }, [query]);
+
+  useEffect(() => {
+    let active = true;
+    apiGet<ExportPreview>(`/exports/preview?from=${week.from}&to=${week.to}`).then(
+      (p) => active && setWeekCount({ from: week.from, preview: p }),
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [week.from, week.to]);
+
+  async function weeklyZip() {
+    setWeekBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await apiPost<ExportJob>('/exports', {
+        filters: { from: week.from, to: week.to },
+        includeProofs: true,
+        weekly: true,
+      });
+      setNotice(
+        'Preparing the weekly statement with every bill. It appears under Your exports when it is ready.',
+      );
+      setReload((n) => n + 1);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not start the weekly statement');
+    } finally {
+      setWeekBusy(false);
+    }
+  }
+
+  async function weeklyPdf() {
+    setError(null);
+    try {
+      await fetchFile(
+        `/exports/statement?from=${week.from}&to=${week.to}&weekly=true`,
+        'save',
+        `weekly-statement-${week.from}-to-${week.to}.pdf`,
+      );
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not download the statement');
+    }
+  }
 
   const working = jobs?.some((j) => j.status === 'queued' || j.status === 'running') ?? false;
   useEffect(() => {
@@ -179,11 +271,69 @@ export function Documents() {
         <div>
           <h1>Document centre</h1>
           <p className="muted">
-            Download voucher PDFs and their bills as one ZIP, with a manifest.csv that lists every
-            voucher. {SCOPE[user.activeRole] ?? ''} Drafts are never included.
+            Download voucher PDFs and their bills as one ZIP, with a statement.pdf and a
+            manifest.csv that list every voucher. {SCOPE[user.activeRole] ?? ''} Drafts are never
+            included.
           </p>
         </div>
         <PaperFormButton />
+      </div>
+
+      <div className="card weekly-statement">
+        <div className="weekly-head">
+          <CalendarRange size={20} aria-hidden />
+          <div>
+            <h2>Weekly expense statement</h2>
+            <p className="muted small">
+              Every claim submitted in the week, Monday to Sunday, in one statement with totals. The
+              ZIP adds each claim&apos;s voucher PDF and all its bills.
+            </p>
+          </div>
+        </div>
+        <div className="weekly-row">
+          <Field label="Week">
+            <select value={weekIndex} onChange={(e) => setWeekIndex(Number(e.target.value))}>
+              {weeks.map((w, i) => (
+                <option key={w.from} value={i}>
+                  {w.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <div className="weekly-count" role="status" aria-live="polite">
+            {weekPreview &&
+              (weekPreview.vouchers === 0 ? (
+                <span className="muted">No claims were submitted that week.</span>
+              ) : (
+                <span>
+                  <strong>
+                    {weekPreview.vouchers} {weekPreview.vouchers === 1 ? 'claim' : 'claims'}
+                  </strong>{' '}
+                  · {formatRupees(weekPreview.totalPaise)} · {weekPreview.proofs}{' '}
+                  {weekPreview.proofs === 1 ? 'bill' : 'bills'}
+                </span>
+              ))}
+          </div>
+          <div className="actions">
+            <button
+              className="btn btn-secondary"
+              disabled={!weekPreview || weekPreview.vouchers === 0 || weekPreview.tooMany}
+              onClick={() => void weeklyPdf()}
+            >
+              <FileText size={16} aria-hidden /> Statement PDF
+            </button>
+            <button
+              className="btn btn-primary"
+              disabled={
+                weekBusy || !weekPreview || weekPreview.vouchers === 0 || weekPreview.tooMany
+              }
+              onClick={() => void weeklyZip()}
+            >
+              <FileArchive size={16} aria-hidden />{' '}
+              {weekBusy ? 'Starting…' : 'Statement and bills (ZIP)'}
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="split-form">
@@ -332,9 +482,10 @@ export function Documents() {
                       {formatWhen(j.createdAt)}
                       <div className="muted small">As {ROLE_LABELS[j.role]}</div>
                     </td>
-                    <td>
+                    <td className="export-file">
                       {j.filename}
                       <div className="muted small">
+                        {j.filename.startsWith('weekly-statement-') ? 'Weekly statement · ' : ''}
                         {j.includeProofs ? 'PDFs and bills' : 'PDFs only'}
                         {j.downloads > 0 &&
                           ` · downloaded ${j.downloads} ${j.downloads === 1 ? 'time' : 'times'}`}

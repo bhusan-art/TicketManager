@@ -28,7 +28,7 @@ export function formsRouter({ db }: Services) {
       .status(200)
       .type('application/pdf')
       .set({
-        'Content-Disposition': contentDisposition('attachment', 'paper-claim-form.pdf'),
+        'Content-Disposition': contentDisposition('attachment', 'manual-claim-form.pdf'),
         'Cache-Control': 'private, no-store',
       })
       .end(pdf);

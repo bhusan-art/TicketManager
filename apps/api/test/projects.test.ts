@@ -25,6 +25,7 @@ describeWithDb('projects and employment types', () => {
       request(ctx.app).post(`/api/v1${path}`).set(auth).send(body),
     patch: (path: string, body: object) =>
       request(ctx.app).patch(`/api/v1${path}`).set(auth).send(body),
+    delete: (path: string) => request(ctx.app).delete(`/api/v1${path}`).set(auth),
     upload: (path: string) =>
       request(ctx.app).post(`/api/v1${path}`).set(auth).attach('file', PDF, 'bill.pdf'),
   });
@@ -111,6 +112,32 @@ describeWithDb('projects and employment types', () => {
     await as(accounts).patch(`/projects/${added.body.id}`, { status: 'inactive' }).expect(200);
     await as(rahul).post('/projects/suggest', { name: 'Nashik survey' }).expect(409);
     await as(rahul).post('/projects/suggest', { name: ' ' }).expect(400);
+  });
+
+  it('deletes only projects no claim uses; used ones can be closed', async () => {
+    const unused = (await as(accounts).post('/projects', { name: 'Typo project' })).body;
+    const used = (await as(accounts).post('/projects', { name: 'Metro line' })).body;
+    await submit(rahul, used.id, 10_000);
+
+    const listed = (await as(accounts).get('/projects?all=true')).body.data;
+    const claims = Object.fromEntries(
+      listed.map((p: { name: string; claims: number }) => [p.name, p.claims]),
+    );
+    expect(claims).toEqual({ 'Typo project': 0, 'Metro line': 1 });
+    // Employees don't see the counts.
+    expect((await as(rahul).get('/projects')).body.data[0]).not.toHaveProperty('claims');
+
+    await as(rahul).delete(`/projects/${unused.id}`).expect(403);
+    const refused = await as(accounts).delete(`/projects/${used.id}`);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.message).toMatch(/1 claim uses "Metro line".*Close it instead/);
+
+    await as(accounts).delete(`/projects/${unused.id}`).expect(204);
+    await as(accounts).delete(`/projects/${unused.id}`).expect(404);
+    await as(accounts).patch(`/projects/${used.id}`, { status: 'inactive' }).expect(200);
+    const after = (await as(accounts).get('/projects?all=true')).body.data;
+    expect(after).toEqual([expect.objectContaining({ name: 'Metro line', status: 'inactive' })]);
+    expect((await as(rahul).get('/projects')).body.data).toEqual([]);
   });
 
   it('needs a project for a project expense and drops it for an office expense', async () => {

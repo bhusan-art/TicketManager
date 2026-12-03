@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 import { RequireAuth, RequireRole } from './auth/guards';
 import { Layout } from './components/Layout';
 import { Categories } from './pages/admin/Categories';
@@ -75,8 +75,11 @@ export function App() {
             }
           />
           <Route path="payments/:id" element={<VoucherDetails />} />
+          {/* "Paper claims" was renamed "Manual claims"; old bookmarks still work. */}
+          <Route path="paper-claims" element={<Navigate to="/manual-claims" replace />} />
+          <Route path="paper-claims/new" element={<Navigate to="/manual-claims/new" replace />} />
           <Route
-            path="paper-claims"
+            path="manual-claims"
             element={
               <RequireRole roles={['accounts']}>
                 <PaperClaims />
@@ -84,7 +87,7 @@ export function App() {
             }
           />
           <Route
-            path="paper-claims/new"
+            path="manual-claims/new"
             element={
               <RequireRole roles={['accounts']}>
                 <VoucherForm key="paper" paper />

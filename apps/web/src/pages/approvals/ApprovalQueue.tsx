@@ -10,6 +10,7 @@ import { useUser } from '../../auth/AuthContext';
 import { ProjectSelect, useProjects } from '../../components/ProjectFilter';
 import { FormError } from '../../components/forms';
 import { VoucherStatus, formatWhen } from '../../components/VoucherStatus';
+import { VoucherZipButton } from '../../components/VoucherZipButton';
 import { ApiError, apiGet } from '../../lib/api';
 
 const TABS: { key: ApprovalView; label: string }[] = [
@@ -129,6 +130,7 @@ export function ApprovalQueue({ base }: { base: '/approvals' | '/verification' }
               <th>Submitted</th>
               <th className="num">Amount</th>
               <th>Status</th>
+              <th aria-label="Download" />
             </tr>
           </thead>
           <tbody>
@@ -158,11 +160,14 @@ export function ApprovalQueue({ base }: { base: '/approvals' | '/verification' }
                 <td>
                   <VoucherStatus status={v.approvalStatus} reviewStarted={v.reviewStarted} />
                 </td>
+                <td>
+                  <VoucherZipButton id={v.id} number={v.number} onError={setError} />
+                </td>
               </tr>
             ))}
             {result && result.data.length === 0 && (
               <tr>
-                <td colSpan={6} className="empty">
+                <td colSpan={7} className="empty">
                   {view === 'pending' && !params.get('search')
                     ? 'Nothing is waiting for you.'
                     : 'No vouchers match.'}

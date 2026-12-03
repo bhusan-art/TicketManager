@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ProjectSelect, useProjects } from '../../components/ProjectFilter';
 import { FormError } from '../../components/forms';
+import { VoucherZipButton } from '../../components/VoucherZipButton';
 import { PaymentStatusPill, formatWhen } from '../../components/VoucherStatus';
 import { ApiError, apiGet } from '../../lib/api';
 
@@ -118,6 +119,7 @@ export function PaymentQueue() {
               <th className="num">Paid</th>
               <th className="num">Outstanding</th>
               <th>Payment</th>
+              <th aria-label="Download" />
             </tr>
           </thead>
           <tbody>
@@ -146,11 +148,14 @@ export function PaymentQueue() {
                 <td>
                   <PaymentStatusPill status={v.paymentStatus} />
                 </td>
+                <td>
+                  <VoucherZipButton id={v.id} number={v.number} onError={setError} />
+                </td>
               </tr>
             ))}
             {result && result.data.length === 0 && (
               <tr>
-                <td colSpan={7} className="empty">
+                <td colSpan={8} className="empty">
                   {view === 'due' && !params.get('search')
                     ? 'Nothing is waiting for payment.'
                     : 'No vouchers match.'}
@@ -163,7 +168,7 @@ export function PaymentQueue() {
               <tr>
                 <td colSpan={5}>Outstanding on this page</td>
                 <td className="num">{formatRupees(owed)}</td>
-                <td />
+                <td colSpan={2} />
               </tr>
             </tfoot>
           )}
