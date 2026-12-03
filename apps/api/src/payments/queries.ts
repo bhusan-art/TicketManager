@@ -24,6 +24,7 @@ export async function getVoucherPayments(db: DbOrTx, voucherId: string): Promise
     paidOn: p.paidOn,
     mode: p.mode,
     reference: p.reference,
+    bank: p.bank,
     note: p.note,
     recordedBy: recorderName ? { id: p.recordedBy, name: recorderName } : null,
     createdAt: p.createdAt.toISOString(),

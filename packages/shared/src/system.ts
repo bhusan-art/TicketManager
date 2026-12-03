@@ -36,3 +36,14 @@ export interface SystemStatus {
     recent: BackupRun[];
   };
 }
+
+/** The Record Voucher's logo: GET /voucher-logo/info and the admin's upload and reset. */
+export interface VoucherLogoInfo {
+  /** An admin uploaded it (false: the logo that came with the app). */
+  custom: boolean;
+  /** False only when there is no logo at all. */
+  hasLogo: boolean;
+  updatedAt: string | null;
+  /** Changes whenever the image does; add it to the image URL so browsers fetch the new one. */
+  version: string | null;
+}

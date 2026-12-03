@@ -22,6 +22,7 @@ const payment = (over: Partial<Payment> = {}): Payment => ({
   paidOn: '2026-11-20',
   mode: 'bank_transfer',
   reference: 'HDFC000123',
+  bank: null,
   note: null,
   recordedBy: { id: 'a1', name: 'Neha Joshi' },
   createdAt: '2026-11-20T10:00:00Z',

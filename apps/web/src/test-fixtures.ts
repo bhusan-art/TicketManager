@@ -33,6 +33,8 @@ export const voucher = (over: Partial<VoucherDetail> = {}): VoucherDetail => ({
   department: { id: 'd1', name: 'Engineering' },
   expenseKind: 'office',
   location: 'Head office',
+  particulars: null,
+  preferredPaymentMode: null,
   project: null,
   manager: null,
   submittedAt: null,
