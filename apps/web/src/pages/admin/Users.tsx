@@ -63,9 +63,14 @@ export function Users() {
           <h1>Users &amp; roles</h1>
           <p className="muted">Everyone who can sign in, their roles and who they report to.</p>
         </div>
-        <Link to="/admin/users/new" className="btn btn-primary">
-          + Add user
-        </Link>
+        <div className="actions">
+          <Link to="/admin/users/import" className="btn btn-secondary">
+            Import from CSV
+          </Link>
+          <Link to="/admin/users/new" className="btn btn-primary">
+            + Add user
+          </Link>
+        </div>
       </div>
 
       <div className="filters">

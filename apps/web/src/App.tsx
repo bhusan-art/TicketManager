@@ -11,6 +11,7 @@ import { AdvanceForm } from './pages/advances/AdvanceForm';
 import { AdvanceList } from './pages/advances/AdvanceList';
 import { Departments } from './pages/admin/Departments';
 import { UserForm } from './pages/admin/UserForm';
+import { UserImport } from './pages/admin/UserImport';
 import { Users } from './pages/admin/Users';
 import { ApprovalQueue } from './pages/approvals/ApprovalQueue';
 import { AuditLog } from './pages/audit/AuditLog';
@@ -133,6 +134,14 @@ export function App() {
             element={
               <RequireRole roles={['admin']}>
                 <UserForm />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="admin/users/import"
+            element={
+              <RequireRole roles={['admin']}>
+                <UserImport />
               </RequireRole>
             }
           />
