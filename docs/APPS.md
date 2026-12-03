@@ -170,6 +170,12 @@ keytool -genkeypair -v -keystore ticketmanager.jks -alias ticketmanager \
 base64 -w0 ticketmanager.jks   # copy the output
 ```
 
+if error:
+1)docker run --rm -it -v "$((Get-Location).Path):/work" -w /work eclipse-temurin:21-jdk keytool -genkeypair -v -keystore ticketmanager.jks -alias ticketmanager -keyalg RSA -keysize 4096 -validity 10000
+2)Get-ChildItem ticketmanager.jks
+3)docker run --rm -it -v "$((Get-Location).Path):/work" -w /work eclipse-temurin:21-jdk keytool -list -v -keystore ticketmanager.jks
+4)[Convert]::ToBase64String([IO.File]::ReadAllBytes("$((Get-Location).Path)\ticketmanager.jks")) | Set-Clipboard
+
 Then in GitHub, **Settings** > **Secrets and variables** > **Actions**, add:
 `ANDROID_KEYSTORE_BASE64` (the base64 text), `ANDROID_KEYSTORE_PASSWORD`,
 `ANDROID_KEY_ALIAS` (`ticketmanager`) and `ANDROID_KEY_PASSWORD`. Keep `ticketmanager.jks`
