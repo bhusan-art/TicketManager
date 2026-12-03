@@ -130,6 +130,9 @@ describe('On a phone', () => {
     renderApp('/');
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByText(/You're offline/)).not.toBeInTheDocument();
+    // Let pending effects run, so the online/offline listeners are attached before the event
+    // (on a slow CI machine the heading can appear first).
+    await act(async () => {});
     act(() => void window.dispatchEvent(new Event('offline')));
     expect(screen.getByText(/You're offline/)).toBeInTheDocument();
     act(() => void window.dispatchEvent(new Event('online')));
