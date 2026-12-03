@@ -79,6 +79,20 @@ export interface SessionResponse {
   user: AuthUser;
 }
 
+/**
+ * POST /auth/login when the account still has a temporary password from an admin: no session yet.
+ * The user picks a new password with `token` at POST /auth/password/reset, then signs in with it.
+ */
+export interface PasswordChangeRequired {
+  passwordChangeRequired: true;
+  token: string;
+}
+
+export type LoginResponse = SessionResponse | PasswordChangeRequired;
+
+export const isPasswordChangeRequired = (r: LoginResponse): r is PasswordChangeRequired =>
+  'passwordChangeRequired' in r && r.passwordChangeRequired === true;
+
 export interface AuthConfigResponse {
   googleEnabled: boolean;
 }

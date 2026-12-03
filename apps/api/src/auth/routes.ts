@@ -6,6 +6,7 @@ import {
   switchRoleSchema,
   type AuthConfigResponse,
   type GoogleLoginError,
+  type PasswordChangeRequired,
   type Role,
   type SessionResponse,
   updateWhatsAppSchema,
@@ -154,6 +155,19 @@ export function authRouter(services: Services) {
     if (user.status !== 'active') {
       throw new AppError('FORBIDDEN', 'Your account is inactive. Contact your admin.');
     }
+    if (user.mustChangePassword) {
+      // A temporary password from an admin only proves who they are: no session until they
+      // choose their own. The short-lived token lets them do that without the temporary one.
+      await db
+        .update(users)
+        .set({ failedLoginCount: 0, lockedUntil: null })
+        .where(eq(users.id, user.id));
+      const body: PasswordChangeRequired = {
+        passwordChangeRequired: true,
+        token: await createPasswordToken(db, user.id, 'reset'),
+      };
+      return res.json(body);
+    }
     res.json(await signIn(req, res, user, 'password', remember));
   });
 
@@ -264,10 +278,22 @@ export function authRouter(services: Services) {
           'This link is invalid or has expired. Ask for a new one.',
         );
       }
+      if (
+        user.mustChangePassword &&
+        user.passwordHash &&
+        (await verifyPassword(user.passwordHash, password))
+      ) {
+        throw new AppError(
+          'VALIDATION_FAILED',
+          'Choose a password different from the temporary one',
+          [{ path: 'password', message: 'Choose a password different from the temporary one' }],
+        );
+      }
       await tx
         .update(users)
         .set({
           passwordHash,
+          mustChangePassword: false,
           passwordChangedAt: new Date(),
           failedLoginCount: 0,
           lockedUntil: null,
@@ -276,7 +302,12 @@ export function authRouter(services: Services) {
       await expireOpenTokens(tx, user.id);
       await revokeAllForUser(tx, user.id);
       await recordAudit(tx, {
-        action: row.purpose === 'invite' ? 'auth.password_set' : 'auth.password_reset',
+        action:
+          row.purpose === 'invite'
+            ? 'auth.password_set'
+            : user.mustChangePassword
+              ? 'auth.temporary_password_replaced'
+              : 'auth.password_reset',
         entityType: 'user',
         entityId: user.id,
         actorId: user.id,
@@ -299,7 +330,7 @@ export function authRouter(services: Services) {
     await db.transaction(async (tx) => {
       await tx
         .update(users)
-        .set({ passwordHash, passwordChangedAt: new Date() })
+        .set({ passwordHash, mustChangePassword: false, passwordChangedAt: new Date() })
         .where(eq(users.id, auth.userId));
       // Sign out every other device, keep this one.
       const [current] = await tx

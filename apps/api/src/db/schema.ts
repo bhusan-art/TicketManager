@@ -89,6 +89,8 @@ export const users = pgTable(
     roles: text('roles', { enum: ROLES }).array().notNull().$type<Role[]>(),
     status: text('status', { enum: USER_STATUSES }).notNull().default('active'),
     passwordHash: text('password_hash'),
+    /** Set while the password is a temporary one from an admin; cleared when they choose theirs. */
+    mustChangePassword: boolean('must_change_password').notNull().default(false),
     googleSub: text('google_sub').unique(),
     lastActiveRole: text('last_active_role', { enum: ROLES }),
     failedLoginCount: integer('failed_login_count').notNull().default(0),

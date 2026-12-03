@@ -4,7 +4,10 @@ import {
   EMPLOYMENT_TYPES,
   ROLE_LABELS,
   ROLES,
+  type CreatedUser,
   type EmploymentType,
+  type FirstSignInMethod,
+  type TemporaryPasswordResponse,
   formatWhatsApp,
   type DepartmentSummary,
   type Paginated,
@@ -13,7 +16,8 @@ import {
 } from '@ticketmanager/shared';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Field, FormError } from '../../components/forms';
+import { Field, FormError, PasswordChecklist, passwordOk } from '../../components/forms';
+import { MailDeliveryWarning, useMailDelivery } from '../../components/MailDelivery';
 import { ApiError, apiGet, apiPatch, apiPost } from '../../lib/api';
 
 interface FormState {
@@ -27,7 +31,10 @@ interface FormState {
   managerId: string;
   roles: Role[];
   status: 'active' | 'inactive';
-  sendInvite: boolean;
+  /** Null until the admin picks: then it follows whether email reaches real inboxes. */
+  firstSignIn: FirstSignInMethod | null;
+  /** Empty: the server makes one up. */
+  temporaryPassword: string;
 }
 
 const empty: FormState = {
@@ -41,7 +48,8 @@ const empty: FormState = {
   managerId: '',
   roles: ['employee'],
   status: 'active',
-  sendInvite: true,
+  firstSignIn: null,
+  temporaryPassword: '',
 };
 
 const ROLE_HELP: Record<Role, string> = {
@@ -64,6 +72,19 @@ export function UserForm() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  /** A temporary password just made, shown once with who it is for. */
+  const [handOver, setHandOver] = useState<{
+    name: string;
+    email: string;
+    password: string;
+  } | null>(null);
+  const [confirmTemporary, setConfirmTemporary] = useState(false);
+  const delivery = useMailDelivery();
+  const mailIsTestOnly = delivery?.mode === 'catcher';
+  // While email only reaches the test catcher, an invite would never arrive: until the admin
+  // picks, the temporary password is selected instead.
+  const firstSignIn: FirstSignInMethod =
+    form.firstSignIn ?? (mailIsTestOnly ? 'temporary_password' : 'invite');
 
   useEffect(() => {
     apiGet<{ data: DepartmentSummary[] }>('/admin/departments').then((r) => setDepartments(r.data));
@@ -88,7 +109,8 @@ export function UserForm() {
           managerId: u.manager?.id ?? '',
           roles: u.roles,
           status: u.status,
-          sendInvite: false,
+          firstSignIn: 'none',
+          temporaryPassword: '',
         });
       },
       (e: unknown) => setError(e instanceof ApiError ? e.message : 'Could not load the user'),
@@ -120,12 +142,28 @@ export function UserForm() {
       departmentId: form.departmentId || null,
       managerId: form.managerId || null,
       roles: ROLES.filter((r) => form.roles.includes(r)),
-      ...(editing ? { status: form.status } : { sendInvite: form.sendInvite }),
+      ...(editing
+        ? { status: form.status }
+        : {
+            firstSignIn,
+            ...(firstSignIn === 'temporary_password' &&
+              form.temporaryPassword && { temporaryPassword: form.temporaryPassword }),
+          }),
     };
     try {
-      if (editing) await apiPatch(`/admin/users/${id}`, body);
-      else await apiPost('/admin/users', body);
-      navigate('/admin/users');
+      if (editing) {
+        await apiPatch(`/admin/users/${id}`, body);
+        navigate('/admin/users');
+        return;
+      }
+      const created = await apiPost<CreatedUser>('/admin/users', body);
+      if (created.temporaryPassword) {
+        setHandOver({
+          name: created.name,
+          email: created.email,
+          password: created.temporaryPassword,
+        });
+      } else navigate('/admin/users');
     } catch (err) {
       if (err instanceof ApiError) {
         setFieldErrors(err.fieldErrors);
@@ -146,7 +184,43 @@ export function UserForm() {
     }
   }
 
+  async function makeTemporaryPassword() {
+    setNotice(null);
+    setError(null);
+    setConfirmTemporary(false);
+    try {
+      const r = await apiPost<TemporaryPasswordResponse>(
+        `/admin/users/${id}/temporary-password`,
+        {},
+      );
+      setHandOver({ name: form.name, email: form.email, password: r.temporaryPassword });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not make a temporary password');
+    }
+  }
+
   const managerOptions = managers.filter((m) => m.id !== id);
+
+  if (handOver) {
+    return (
+      <TemporaryPasswordHandOver
+        {...handOver}
+        onAnother={
+          editing
+            ? undefined
+            : () => {
+                setHandOver(null);
+                setForm({ ...empty, firstSignIn: form.firstSignIn });
+              }
+        }
+      />
+    );
+  }
+
+  const temporaryPasswordWeak =
+    firstSignIn === 'temporary_password' &&
+    form.temporaryPassword !== '' &&
+    !passwordOk(form.temporaryPassword);
 
   return (
     <section>
@@ -154,6 +228,7 @@ export function UserForm() {
         ← Users
       </Link>
       <h1>{editing ? `Edit ${original?.name ?? 'user'}` : 'Add user'}</h1>
+      <MailDeliveryWarning delivery={delivery} />
       <form onSubmit={onSubmit} noValidate className="card form-grid cols-auto">
         <FormError message={error} />
         {notice && <p className="notice">{notice}</p>}
@@ -273,21 +348,106 @@ export function UserForm() {
             <span>Active (inactive users cannot sign in and are signed out at once)</span>
           </label>
         ) : (
-          <label className="check full">
-            <input
-              type="checkbox"
-              checked={form.sendInvite}
-              onChange={(e) => set('sendInvite', e.target.checked)}
-            />
-            <span>Email them a link to set their password</span>
-          </label>
+          <fieldset className="first-sign-in full">
+            <legend>First sign-in</legend>
+            <label className="check">
+              <input
+                type="radio"
+                name="firstSignIn"
+                checked={firstSignIn === 'temporary_password'}
+                onChange={() => set('firstSignIn', 'temporary_password')}
+              />
+              <span>
+                <strong>Give them a temporary password</strong>
+                <span className="muted small">
+                  {' '}
+                  · No email needed. You hand it over; they choose their own password the first time
+                  they sign in.
+                </span>
+              </span>
+            </label>
+            {firstSignIn === 'temporary_password' && (
+              <Field
+                label="Temporary password"
+                error={fieldErrors.temporaryPassword}
+                hint="Leave empty and one is made up for you (like Kp7m-Xw4q-Rt9z). You see it once, after saving."
+              >
+                <input
+                  autoComplete="off"
+                  value={form.temporaryPassword}
+                  placeholder="Make one up for me"
+                  onChange={(e) => set('temporaryPassword', e.target.value)}
+                />
+              </Field>
+            )}
+            {temporaryPasswordWeak && <PasswordChecklist password={form.temporaryPassword} />}
+            <label className="check">
+              <input
+                type="radio"
+                name="firstSignIn"
+                checked={firstSignIn === 'invite'}
+                onChange={() => set('firstSignIn', 'invite')}
+              />
+              <span>
+                <strong>Email them a link to set their password</strong>
+                <span className="muted small">
+                  {mailIsTestOnly
+                    ? ' · Email only reaches the test mail catcher right now, so they would not get it.'
+                    : ' · The link works for 7 days.'}
+                </span>
+              </span>
+            </label>
+            <label className="check">
+              <input
+                type="radio"
+                name="firstSignIn"
+                checked={firstSignIn === 'none'}
+                onChange={() => set('firstSignIn', 'none')}
+              />
+              <span>
+                <strong>Nothing for now</strong>
+                <span className="muted small"> · e.g. they sign in with Google</span>
+              </span>
+            </label>
+          </fieldset>
+        )}
+
+        {editing && original?.status === 'active' && confirmTemporary && (
+          <div className="card callout warn full" role="alert">
+            <strong>Give {original.name} a temporary password?</strong>
+            <span className="small">
+              It replaces their current password and signs them out on every device. They choose a
+              new password the next time they sign in.
+            </span>
+            <div className="confirm-row">
+              <button type="button" className="btn btn-primary" onClick={makeTemporaryPassword}>
+                Yes, make a temporary password
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setConfirmTemporary(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         )}
 
         <div className="actions full">
           {editing && original?.status === 'active' && (
-            <button type="button" className="btn btn-secondary" onClick={resendInvite}>
-              {original.hasPassword ? 'Send password reset link' : 'Resend invite'}
-            </button>
+            <>
+              <button type="button" className="btn btn-secondary" onClick={resendInvite}>
+                {original.hasPassword ? 'Send password reset link' : 'Resend invite'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setConfirmTemporary(true)}
+              >
+                Give a temporary password
+              </button>
+            </>
           )}
           <button
             type="submit"
@@ -295,6 +455,7 @@ export function UserForm() {
             disabled={
               busy ||
               form.roles.length === 0 ||
+              temporaryPasswordWeak ||
               (form.employmentType === 'contractual' && !form.managerId)
             }
           >
@@ -302,6 +463,63 @@ export function UserForm() {
           </button>
         </div>
       </form>
+    </section>
+  );
+}
+
+/** Shown once after a temporary password is made: the admin copies it and hands it over. */
+function TemporaryPasswordHandOver({
+  name,
+  email,
+  password,
+  onAnother,
+}: {
+  name: string;
+  email: string;
+  password: string;
+  onAnother?: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(password);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return (
+    <section>
+      <Link to="/admin/users" className="back-link">
+        ← Users
+      </Link>
+      <h1>Temporary password for {name}</h1>
+      <div className="card form-grid">
+        <p>
+          Give {name} this password, in person or by phone or WhatsApp. They sign in with{' '}
+          <strong>{email}</strong> and this password, and must then choose their own.
+        </p>
+        <div className="temp-password">
+          <code aria-label="Temporary password">{password}</code>
+          <button type="button" className="btn btn-secondary" onClick={copy}>
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+        <p className="notice">
+          This is the only time it is shown. If it gets lost, open the user and choose “Give a
+          temporary password” again.
+        </p>
+        <div className="actions">
+          {onAnother && (
+            <button type="button" className="btn btn-secondary" onClick={onAnother}>
+              Add another user
+            </button>
+          )}
+          <Link to="/admin/users" className="btn btn-primary">
+            Done
+          </Link>
+        </div>
+      </div>
     </section>
   );
 }

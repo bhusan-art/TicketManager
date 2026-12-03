@@ -25,3 +25,16 @@ export function resetEmail(to: string, name: string, link: string): OutgoingEmai
       footer,
   };
 }
+
+/** Admin > Settings > Send test email. */
+export function testEmail(to: string, sentBy: string): OutgoingEmail {
+  return {
+    kind: 'test',
+    to,
+    subject: 'TicketManager test email',
+    text:
+      `This is a test email from TicketManager, sent by ${sentBy}.\n\n` +
+      'If you can read this in your inbox, email delivery works: invitations, password resets ' +
+      'and notifications will reach people too.\n\nTicketManager',
+  };
+}

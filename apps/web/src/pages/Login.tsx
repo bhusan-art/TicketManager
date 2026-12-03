@@ -6,8 +6,8 @@ import {
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
-import { Field, FormError } from '../components/forms';
-import { ApiError, apiGet } from '../lib/api';
+import { Field, FormError, PasswordChecklist, passwordOk } from '../components/forms';
+import { ApiError, apiGet, apiPost } from '../lib/api';
 import { AuthLayout } from './AuthLayout';
 
 export function Login() {
@@ -23,6 +23,8 @@ export function Login() {
     googleError ? (GOOGLE_LOGIN_ERRORS[googleError] ?? null) : null,
   );
   const [googleEnabled, setGoogleEnabled] = useState(false);
+  /** Set when the password was a temporary one: the user chooses their own before going in. */
+  const [changeToken, setChangeToken] = useState<string | null>(null);
 
   useEffect(() => {
     apiGet<AuthConfigResponse>('/auth/config').then(
@@ -41,12 +43,27 @@ export function Login() {
     setBusy(true);
     setError(null);
     try {
-      await signIn(email, password, remember);
+      const outcome = await signIn(email, password, remember);
+      if (outcome) {
+        setChangeToken(outcome.passwordChangeToken);
+        setPassword('');
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not reach the server. Try again.');
     } finally {
       setBusy(false);
     }
+  }
+
+  if (changeToken) {
+    return (
+      <ChooseNewPassword
+        email={email}
+        token={changeToken}
+        onDone={(newPassword) => signIn(email, newPassword, remember)}
+        onCancel={() => setChangeToken(null)}
+      />
+    );
   }
 
   return (
@@ -100,6 +117,79 @@ export function Login() {
           </a>
         </>
       )}
+    </AuthLayout>
+  );
+}
+
+/**
+ * First sign-in with a temporary password from an admin: the user must choose their own
+ * password, then they are signed in with it.
+ */
+function ChooseNewPassword({
+  email,
+  token,
+  onDone,
+  onCancel,
+}: {
+  email: string;
+  token: string;
+  onDone: (password: string) => Promise<unknown>;
+  onCancel: () => void;
+}) {
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const mismatch = confirm.length > 0 && confirm !== password;
+  const canSubmit = passwordOk(password) && password === confirm && !busy;
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await apiPost('/auth/password/reset', { token, password });
+      await onDone(password);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not reach the server. Try again.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AuthLayout>
+      <h1>Choose your own password</h1>
+      <p className="muted">
+        You signed in as <strong>{email}</strong> with a temporary password from your admin. Choose
+        a new password to continue. Only you will know it.
+      </p>
+      <form onSubmit={onSubmit} noValidate>
+        <FormError message={error} />
+        <Field label="New password">
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoFocus
+          />
+        </Field>
+        <Field label="Confirm new password" error={mismatch ? 'Passwords do not match' : undefined}>
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+        </Field>
+        <PasswordChecklist password={password} />
+        <button type="submit" className="btn btn-primary btn-block" disabled={!canSubmit}>
+          {busy ? 'Saving…' : 'Save password and sign in'}
+        </button>
+      </form>
+      <button type="button" className="btn btn-link btn-block" onClick={onCancel}>
+        Back to sign in
+      </button>
     </AuthLayout>
   );
 }

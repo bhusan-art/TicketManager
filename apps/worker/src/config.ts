@@ -13,6 +13,7 @@ const envSchema = z.object({
   OUTBOX_SWEEP_SECONDS: z.coerce.number().int().min(1).max(3600).default(15),
   SMTP_HOST: z.string().default('localhost'),
   SMTP_PORT: z.coerce.number().int().positive().default(1025),
+  /** TLS from the start (port 465). With false, real servers must offer STARTTLS (port 587). */
   SMTP_SECURE: z
     .enum(['true', 'false'])
     .default('false')

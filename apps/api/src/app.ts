@@ -1,3 +1,4 @@
+import type { MailDelivery } from '@ticketmanager/shared';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Router } from 'express';
@@ -52,6 +53,8 @@ export interface AppOptions {
   services?: Services;
   /** When the worker last checked in. Leave out where there is no worker (tests). */
   workerLastSeen?: () => Promise<string | null>;
+  /** Where the worker sends email. Leave out where there is no worker (tests). */
+  mailDelivery?: () => Promise<MailDelivery | null>;
   /** Per-address limits on sign-in and similar endpoints. `false` turns them off (tests). */
   rateLimits?: RateLimits | false;
   /** Extra routers mounted under /api/v1, keyed by path. Feature phases add theirs here. */
@@ -141,6 +144,7 @@ export function createApp(options: AppOptions) {
         version: options.version,
         checks: options.healthChecks,
         workerLastSeen: options.workerLastSeen ?? (async () => null),
+        mailDelivery: options.mailDelivery ?? (async () => null),
       }),
     );
     api.use('/admin/settings/notifications', notificationSettingsRouter(services));

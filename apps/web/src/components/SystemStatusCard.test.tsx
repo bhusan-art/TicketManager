@@ -10,7 +10,7 @@ const status = (over: Partial<SystemStatus> = {}): SystemStatus => ({
   uptimeSeconds: 100,
   checks: { database: 'up', redis: 'up', worker: 'up' },
   worker: { lastSeenAt: '2026-11-26T10:00:00Z' },
-  email: { pending: 0, failed: 0, oldestPendingAt: null },
+  email: { pending: 0, failed: 0, oldestPendingAt: null, delivery: null },
   backups: {
     lastSuccessAt: '2026-11-26T21:00:00Z',
     overdue: false,
@@ -53,7 +53,12 @@ describe('Admin system status', () => {
     render(
       status({
         checks: { database: 'up', redis: 'up', worker: 'down' },
-        email: { pending: 3, failed: 2, oldestPendingAt: '2026-11-26T09:00:00Z' },
+        email: {
+          pending: 3,
+          failed: 2,
+          oldestPendingAt: '2026-11-26T09:00:00Z',
+          delivery: null,
+        },
         backups: {
           lastSuccessAt: null,
           overdue: true,
@@ -79,5 +84,32 @@ describe('Admin system status', () => {
     );
     expect(screen.getByText('Overdue')).toBeInTheDocument();
     expect(screen.getByText(/Last try failed: pg_dump: could not connect/)).toBeInTheDocument();
+  });
+
+  it('says when email only reaches the test mail catcher', async () => {
+    render(
+      status({
+        email: {
+          pending: 0,
+          failed: 0,
+          oldestPendingAt: null,
+          delivery: {
+            mode: 'catcher',
+            host: 'mailpit',
+            port: 1025,
+            security: 'none',
+            user: null,
+            from: 'TicketManager <no-reply@ticketmanager.local>',
+            connected: true,
+            error: null,
+            checkedAt: '2026-11-26T10:00:00Z',
+          },
+        },
+      }),
+    );
+    expect(
+      await screen.findByText(/test mail catcher \(Mailpit\), not real inboxes/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Test only')).toBeInTheDocument();
   });
 });
