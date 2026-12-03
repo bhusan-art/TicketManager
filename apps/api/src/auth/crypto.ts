@@ -1,4 +1,5 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { PASSWORD_RULES } from '@ticketmanager/shared';
 import { hash, verify } from '@node-rs/argon2';
 
 // OWASP-recommended Argon2id parameters (19 MiB memory, 2 iterations).
@@ -33,4 +34,20 @@ export function newToken() {
 /** Only hashes of tokens are stored, so a database leak doesn't expose usable tokens. */
 export function hashToken(token: string) {
   return createHash('sha256').update(token).digest('hex');
+}
+
+/** No 0/O, 1/l/I: the admin may read it out or write it down. */
+const READABLE = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+
+/**
+ * A temporary password an admin can hand over, like "Kp7m-Xw4q-Rt9z": three groups of four,
+ * about 70 bits of randomness, and always meeting the password rules.
+ */
+export function newTemporaryPassword(): string {
+  for (;;) {
+    const group = () =>
+      Array.from({ length: 4 }, () => READABLE[randomInt(READABLE.length)]).join('');
+    const password = [group(), group(), group()].join('-');
+    if (PASSWORD_RULES.every((r) => r.test(password))) return password;
+  }
 }

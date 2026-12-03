@@ -92,7 +92,7 @@ The API refuses to start over HTTPS while the example secrets are still there.
 | `JWT_SECRET`               | Output of `openssl rand -base64 48`                                                                   |
 | `BOOTSTRAP_ADMIN_EMAIL`    | Your email                                                                                            |
 | `BOOTSTRAP_ADMIN_PASSWORD` | A strong temporary password; you change it after the first sign-in                                    |
-| `SMTP_*`, `MAIL_FROM`      | Your mailbox, e.g. Gmail with an app password (see the comments in `.env`)                            |
+| `SMTP_*`, `MAIL_FROM`      | Your mailbox, e.g. Gmail with an app password (step by step: [EMAIL.md](EMAIL.md))                    |
 | `GOOGLE_CLIENT_*`          | Optional; see the README section on Google sign-in                                                    |
 | `TZ`, `BACKUP_*`           | When backups run and how long they are kept (defaults: 02:30 IST, 14 days)                            |
 
@@ -154,7 +154,8 @@ The first build takes several minutes. Then open `https://expenses.yourcompany.c
 1. Sign in with `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD`.
 2. Change your password under **Profile**, then delete `BOOTSTRAP_ADMIN_PASSWORD` from `.env`.
 3. Check **Dashboard → System status**: services up, email worker up, last backup OK.
-4. Add departments, categories and users. Each user gets an invitation email.
+4. Add departments, categories and users. Each user gets an invitation email, or, with no mailbox
+   yet, a temporary password you hand over (see [EMAIL.md](EMAIL.md)).
 
 For Google sign-in, add `https://expenses.yourcompany.com` as an authorized JavaScript origin
 and `https://expenses.yourcompany.com/api/v1/auth/google/callback` as a redirect URI in the

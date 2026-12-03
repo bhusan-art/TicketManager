@@ -8,7 +8,12 @@ import { loadConfig } from './config.js';
 import { makeEmailProcessor, QUEUES } from './jobs.js';
 import { purgeOldChats } from './chatRetention.js';
 import { deliverDue } from './outbox.js';
-import { WORKER_HEARTBEAT_KEY, WORKER_HEARTBEAT_TTL_SECONDS } from '@ticketmanager/shared';
+import {
+  WORKER_HEARTBEAT_KEY,
+  WORKER_HEARTBEAT_TTL_SECONDS,
+  WORKER_MAIL_KEY,
+} from '@ticketmanager/shared';
+import { describeDelivery, explainSmtpError, transportOptions } from './mailServer.js';
 
 /** Docker's health check looks at this file's age. */
 const HEARTBEAT_FILE = '/tmp/worker-heartbeat';
@@ -18,16 +23,7 @@ const logger = pino({ level: config.LOG_LEVEL });
 const connection = { url: config.REDIS_URL };
 const pool = new pg.Pool({ connectionString: config.DATABASE_URL, max: 3 });
 
-const transport = nodemailer.createTransport({
-  host: config.SMTP_HOST,
-  port: config.SMTP_PORT,
-  secure: config.SMTP_SECURE,
-  auth: config.SMTP_USER ? { user: config.SMTP_USER, pass: config.SMTP_PASSWORD } : undefined,
-  // Fail fast when the mail server is unreachable, so one bad send doesn't hold up the rest.
-  connectionTimeout: 15_000,
-  greetingTimeout: 15_000,
-  socketTimeout: 30_000,
-});
+const transport = nodemailer.createTransport(transportOptions(config));
 
 const queue = new Queue(QUEUES.email, { connection });
 const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 1, lazyConnect: true });
@@ -46,6 +42,33 @@ async function beat() {
   }
 }
 
+/** How often the worker re-checks that it can sign in to the mail server. */
+const MAIL_CHECK_MINUTES = 10;
+let lastMailCheck = 0;
+
+/**
+ * Connects and signs in to the mail server (without sending anything) and publishes the result,
+ * so Admin can see where email goes and whether it works.
+ */
+async function checkMailServer() {
+  lastMailCheck = Date.now();
+  let check: { connected: boolean; error: string | null };
+  try {
+    await transport.verify();
+    check = { connected: true, error: null };
+  } catch (err) {
+    check = { connected: false, error: explainSmtpError(err, config) };
+    logger.warn({ err: check.error }, 'Mail server check failed');
+  }
+  const delivery = describeDelivery(config, check);
+  try {
+    await redis.set(WORKER_MAIL_KEY, JSON.stringify(delivery), 'EX', 24 * 60 * 60);
+  } catch (err) {
+    logger.warn({ err: (err as Error).message }, 'Could not publish the mail server status');
+  }
+  return delivery;
+}
+
 // Emails jobs queued by an older API carry the email itself; finish those directly.
 const legacy = makeEmailProcessor(transport, config.MAIL_FROM);
 
@@ -62,11 +85,14 @@ const emailWorker = new Worker(
       },
       {
         publicUrl: config.PUBLIC_URL,
-        onError: (email, err) =>
+        onError: (email, err) => {
           logger.warn(
             { emailId: email.id, attempt: email.attempts, err: err.message },
             'Email failed',
-          ),
+          );
+          // Show the reason on the status card soon, without checking on every failure.
+          if (Date.now() - lastMailCheck > 60_000) void checkMailServer();
+        },
       },
     );
     if (result.sent || result.retrying || result.failed) logger.info(result, 'Outbox delivered');
@@ -84,6 +110,16 @@ emailWorker.on('ready', () => {
   logger.info('Worker connected to Redis');
   void beat();
 });
+
+void checkMailServer().then((d) =>
+  logger.info(
+    { mode: d.mode, host: d.host, port: d.port, security: d.security, connected: d.connected },
+    d.mode === 'catcher'
+      ? 'Email goes to the test mail catcher (Mailpit), not to real inboxes'
+      : 'Email goes out through the mail server',
+  ),
+);
+const mailTimer = setInterval(() => void checkMailServer(), MAIL_CHECK_MINUTES * 60 * 1000);
 
 // Sweep regularly, so retries go out and nothing waits on a lost wake-up.
 await queue.upsertJobScheduler(
@@ -107,6 +143,7 @@ const chatTimer = setInterval(() => void cleanChats(), 6 * 60 * 60 * 1000);
 async function shutdown(signal: string) {
   logger.info({ signal }, 'Shutting down worker');
   clearInterval(chatTimer);
+  clearInterval(mailTimer);
   await emailWorker.close();
   await queue.close();
   redis.disconnect();

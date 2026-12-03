@@ -41,13 +41,20 @@ export const EMAIL_STATUS_LABELS: Record<EmailStatus, string> = {
   failed: 'Failed',
 };
 
-export const EMAIL_KINDS = ['invite', 'password_reset', 'notification', 'follow_up'] as const;
+export const EMAIL_KINDS = [
+  'invite',
+  'password_reset',
+  'notification',
+  'follow_up',
+  'test',
+] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
 export const EMAIL_KIND_LABELS: Record<EmailKind, string> = {
   invite: 'Invitation',
   password_reset: 'Password reset',
   notification: 'Notification',
   follow_up: 'Follow-up',
+  test: 'Test email',
 };
 
 /** The worker gives up after this many tries and marks the email failed. */

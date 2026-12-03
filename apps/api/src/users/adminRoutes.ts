@@ -9,14 +9,18 @@ import {
   paginationQuerySchema,
   updateDepartmentSchema,
   updateUserSchema,
+  temporaryPasswordSchema,
+  type CreatedUser,
   type DepartmentSummary,
+  type TemporaryPasswordResponse,
 } from '@ticketmanager/shared';
 import { and, arrayContains, asc, count, eq, ilike, or, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { Router } from 'express';
 import { z } from 'zod';
 import { recordAudit } from '../audit/audit.js';
-import { createPasswordToken, passwordLink } from '../auth/passwordTokens.js';
+import { hashPassword, newTemporaryPassword } from '../auth/crypto.js';
+import { createPasswordToken, expireOpenTokens, passwordLink } from '../auth/passwordTokens.js';
 import { requireRole } from '../auth/middleware.js';
 import { revokeAllForUser } from '../auth/sessions.js';
 import { departments, users } from '../db/schema.js';
@@ -149,6 +153,12 @@ export function adminRouter(services: Services) {
 
   router.post('/users', async (req, res) => {
     const input = parseBody(createUserSchema, req);
+    const method = input.firstSignIn ?? (input.sendInvite ? 'invite' : 'none');
+    const temporaryPassword =
+      method === 'temporary_password'
+        ? (input.temporaryPassword ?? newTemporaryPassword())
+        : undefined;
+    const passwordHash = temporaryPassword ? await hashPassword(temporaryPassword) : null;
     const created = await db.transaction(async (tx) => {
       if (input.departmentId) await assertDepartmentUsable(tx, input.departmentId);
       if (input.managerId) await assertManagerUsable(tx, null, input.managerId);
@@ -171,6 +181,8 @@ export function adminRouter(services: Services) {
           departmentId: input.departmentId ?? null,
           managerId: input.managerId ?? null,
           roles: [...new Set(input.roles)],
+          passwordHash,
+          mustChangePassword: Boolean(temporaryPassword),
         })
         .returning({ id: users.id });
       await recordAudit(tx, {
@@ -179,13 +191,58 @@ export function adminRouter(services: Services) {
         entityId: row!.id,
         actorId: req.auth!.userId,
         actorRole: req.auth!.activeRole,
-        after: { ...input, sendInvite: undefined },
+        after: { ...input, sendInvite: undefined, temporaryPassword: undefined },
+        meta: { firstSignIn: method },
         req,
       });
       return row!;
     });
-    if (input.sendInvite) await sendInvite(created.id, input.email, input.name);
-    res.status(201).json(await getUserSummary(db, created.id));
+    if (method === 'invite') await sendInvite(created.id, input.email, input.name);
+    const body: CreatedUser = {
+      ...(await getUserSummary(db, created.id))!,
+      ...(temporaryPassword && { temporaryPassword }),
+    };
+    res.status(201).json(body);
+  });
+
+  /**
+   * Gives the user a temporary password to hand over in person, so no email is needed. Shown to
+   * the admin once; the user must choose their own at the next sign-in. Signs them out everywhere
+   * and cancels any open set-password links.
+   */
+  router.post('/users/:id/temporary-password', async (req, res) => {
+    const { id } = parseParams(idParams, req);
+    const input = parseBody(temporaryPasswordSchema, req);
+    const temporaryPassword = input.password ?? newTemporaryPassword();
+    const passwordHash = await hashPassword(temporaryPassword);
+    await db.transaction(async (tx) => {
+      const [user] = await tx.select().from(users).where(eq(users.id, id)).for('update');
+      if (!user) throw notFound('User');
+      if (user.status !== 'active') throw conflict('This user is inactive');
+      await tx
+        .update(users)
+        .set({
+          passwordHash,
+          mustChangePassword: true,
+          passwordChangedAt: new Date(),
+          failedLoginCount: 0,
+          lockedUntil: null,
+        })
+        .where(eq(users.id, id));
+      await expireOpenTokens(tx, id);
+      await revokeAllForUser(tx, id);
+      await recordAudit(tx, {
+        action: 'user.temporary_password_set',
+        entityType: 'user',
+        entityId: id,
+        actorId: req.auth!.userId,
+        actorRole: req.auth!.activeRole,
+        meta: { chosenByAdmin: Boolean(input.password) },
+        req,
+      });
+    });
+    const body: TemporaryPasswordResponse = { temporaryPassword };
+    res.json(body);
   });
 
   router.patch('/users/:id', async (req, res) => {

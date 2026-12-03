@@ -184,3 +184,92 @@ describe('admin', () => {
     expect(screen.getByRole('table')).toHaveTextContent('Manager');
   });
 });
+
+describe('temporary passwords', () => {
+  it('makes a user with a temporary password choose their own at first sign-in', async () => {
+    const user = makeUser();
+    const calls = mockApi({
+      'POST /auth/refresh': () => signedOut,
+      'GET /auth/config': () => authConfig(),
+      'POST /auth/login': (body) =>
+        (body as { password: string }).password === 'Kp7m-Xw4q-Rt9z'
+          ? { status: 200, body: { passwordChangeRequired: true, token: 't'.repeat(43) } }
+          : { status: 200, body: session(user) },
+      'POST /auth/password/reset': () => ({ status: 204 }),
+      'GET /health': health,
+    });
+    renderApp('/login');
+    await userEvent.type(await screen.findByLabelText('Email address'), 'rahul@company.com');
+    await userEvent.type(screen.getByLabelText('Password'), 'Kp7m-Xw4q-Rt9z');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Choose your own password' }),
+    ).toBeInTheDocument();
+    const save = screen.getByRole('button', { name: 'Save password and sign in' });
+    await userEvent.type(screen.getByLabelText('New password'), 'Rahul#2026');
+    await userEvent.type(screen.getByLabelText('Confirm new password'), 'Rahul#2026');
+    expect(save).toBeEnabled();
+    await userEvent.click(save);
+
+    expect(await screen.findByRole('heading', { name: /, Rahul$/ })).toBeInTheDocument();
+    expect(calls.find((c) => c.key === 'POST /auth/password/reset')!.body).toEqual({
+      token: 't'.repeat(43),
+      password: 'Rahul#2026',
+    });
+    expect(calls.filter((c) => c.key === 'POST /auth/login').at(-1)!.body).toMatchObject({
+      password: 'Rahul#2026',
+    });
+  });
+
+  it('shows the admin the temporary password once after creating a user', async () => {
+    const admin = makeUser({ roles: ['admin'], activeRole: 'admin' });
+    const calls = mockApi({
+      'POST /auth/refresh': () => ({ status: 200, body: session(admin) }),
+      'GET /admin/departments': () => ({ status: 200, body: { data: [] } }),
+      'GET /admin/users': () => ({
+        status: 200,
+        body: { data: [], meta: { page: 1, pageSize: 100, total: 0, totalPages: 0 } },
+      }),
+      'GET /admin/system/email': () => ({
+        status: 200,
+        body: {
+          delivery: {
+            mode: 'catcher',
+            host: 'mailpit',
+            port: 1025,
+            security: 'none',
+            user: null,
+            from: 'TicketManager <no-reply@ticketmanager.local>',
+            connected: true,
+            error: null,
+            checkedAt: '2026-12-03T08:00:00Z',
+          },
+        },
+      }),
+      'POST /admin/users': () => ({
+        status: 201,
+        body: {
+          id: 'u9',
+          name: 'Rahul',
+          email: 'rahul@company.com',
+          temporaryPassword: 'Kp7m-Xw4q-Rt9z',
+        },
+      }),
+    });
+    renderApp('/admin/users/new');
+    expect(await screen.findByText('Emails are not reaching real inboxes yet')).toBeInTheDocument();
+    // With only the test catcher, the temporary password is picked for you.
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Give them a temporary password/)).toBeChecked(),
+    );
+    await userEvent.type(screen.getByLabelText('Full name'), 'Rahul');
+    await userEvent.type(screen.getByLabelText('Email'), 'rahul@company.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Create user' }));
+
+    expect(await screen.findByLabelText('Temporary password')).toHaveTextContent('Kp7m-Xw4q-Rt9z');
+    expect(calls.find((c) => c.key === 'POST /admin/users')!.body).toMatchObject({
+      firstSignIn: 'temporary_password',
+    });
+  });
+});

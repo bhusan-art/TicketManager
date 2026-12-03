@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { emailSchema, type Ref } from './auth.js';
+import { emailSchema, passwordSchema, type Ref } from './auth.js';
 import { ROLES, type Role } from './roles.js';
 import { whatsappNumberField } from './whatsapp.js';
 
@@ -29,6 +29,15 @@ const optionalText = (max: number) =>
 
 const optionalId = z.uuid().nullable().optional();
 
+/**
+ * - invite: email a link to set a password (needs a real mailbox).
+ * - temporary_password: the admin hands over a one-time password; the user must choose their
+ *   own at first sign-in. No email needed.
+ * - none: nothing now (e.g. Google sign-in only).
+ */
+export const FIRST_SIGN_IN_METHODS = ['invite', 'temporary_password', 'none'] as const;
+export type FirstSignInMethod = (typeof FIRST_SIGN_IN_METHODS)[number];
+
 export const createUserSchema = z.object({
   email: emailSchema,
   name: z.string().trim().min(1, 'Enter a name').max(120),
@@ -41,13 +50,28 @@ export const createUserSchema = z.object({
   departmentId: optionalId,
   managerId: optionalId,
   roles: z.array(z.enum(ROLES)).min(1, 'Pick at least one role'),
-  /** Email the user a link to set their password. */
+  /** Email the user a link to set their password. Ignored when `firstSignIn` is given. */
   sendInvite: z.boolean().default(true),
+  /** How the user signs in the first time. Defaults from `sendInvite`. */
+  firstSignIn: z.enum(FIRST_SIGN_IN_METHODS).optional(),
+  /** With `temporary_password`: the admin's own choice. Left out, the server makes one up. */
+  temporaryPassword: passwordSchema.optional(),
 });
 export type CreateUserInput = z.input<typeof createUserSchema>;
 
+/** POST /admin/users/:id/temporary-password. Left out, the server makes one up. */
+export const temporaryPasswordSchema = z.object({ password: passwordSchema.optional() });
+
+/** A temporary password, shown to the admin once. */
+export interface TemporaryPasswordResponse {
+  temporaryPassword: string;
+}
+
+/** POST /admin/users answers with the user, plus the temporary password when one was made. */
+export type CreatedUser = UserSummary & { temporaryPassword?: string };
+
 export const updateUserSchema = createUserSchema
-  .omit({ sendInvite: true })
+  .omit({ sendInvite: true, firstSignIn: true, temporaryPassword: true })
   .partial()
   .extend({ status: z.enum(USER_STATUSES).optional() });
 export type UpdateUserInput = z.input<typeof updateUserSchema>;
@@ -73,6 +97,8 @@ export interface UserSummary {
   department: Ref | null;
   manager: Ref | null;
   hasPassword: boolean;
+  /** Still on a temporary password from an admin; must choose a new one at sign-in. */
+  mustChangePassword: boolean;
   googleLinked: boolean;
   lastLoginAt: string | null;
   createdAt: string;

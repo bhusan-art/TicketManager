@@ -8,10 +8,11 @@ import {
 } from '@ticketmanager/shared';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Field, FormError } from '../../components/forms';
+import { EmailDeliveryCard } from '../../components/MailDelivery';
 import { VoucherLogo } from '../../components/voucher/RecordVoucher';
 import { ApiError, api, apiGet } from '../../lib/api';
 
-/** Company policies: the advance limit, workflow emails and the follow-up cooldown. */
+/** Company policies: the advance limit, email delivery, workflow emails and the follow-up cooldown. */
 export function Settings() {
   const [current, setCurrent] = useState<AdvanceSettings | null>(null);
   const [limit, setLimit] = useState('');
@@ -93,6 +94,7 @@ export function Settings() {
             </button>
           </div>
         </form>
+        <EmailDeliveryCard />
         <VoucherLogoForm />
         <NotificationSettingsForm />
       </div>

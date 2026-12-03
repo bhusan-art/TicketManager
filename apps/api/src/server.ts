@@ -6,7 +6,7 @@ import { loadConfig } from './config.js';
 import { createDb, runMigrations } from './db/client.js';
 import { createExportRunner } from './documents/runner.js';
 import { pruneIdempotencyKeys } from './http/middleware/idempotency.js';
-import { checks, createRedis, workerLastSeen } from './lib/dependencies.js';
+import { checks, createRedis, mailDelivery, workerLastSeen } from './lib/dependencies.js';
 import { createLogger } from './lib/logger.js';
 import { createOutboxMailer, createWorkerWaker } from './mail/mailer.js';
 
@@ -53,6 +53,7 @@ const app = createApp({
     worker: checks.worker(redis),
   },
   workerLastSeen: workerLastSeen(redis),
+  mailDelivery: mailDelivery(redis),
 });
 
 const server = app.listen(config.PORT, () => {

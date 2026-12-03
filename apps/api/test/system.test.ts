@@ -126,4 +126,43 @@ describeWithDb('sign-in rate limit and system status', () => {
       sizeBytes: 2048,
     });
   });
+
+  it('reports where email goes and sends a test email', async () => {
+    const admin = await makeUser(t.db, { email: 'admin@company.com', roles: ['admin'] });
+    const delivery = {
+      mode: 'catcher' as const,
+      host: 'mailpit',
+      port: 1025,
+      security: 'none' as const,
+      user: null,
+      from: 'TicketManager <no-reply@ticketmanager.local>',
+      connected: true,
+      error: null,
+      checkedAt: '2026-12-03T08:00:00.000Z',
+    };
+    const app = testApp({ services: ctx.services, mailDelivery: async () => delivery });
+    const token = (await signIn(app, admin.email)).token;
+
+    let res = await request(app).get('/api/v1/admin/system').set(bearer(token)).expect(200);
+    expect(res.body.email.delivery).toEqual(delivery);
+    res = await request(app).get('/api/v1/admin/system/email').set(bearer(token)).expect(200);
+    expect(res.body.delivery.mode).toBe('catcher');
+
+    res = await request(app)
+      .post('/api/v1/admin/system/test-email')
+      .set(bearer(token))
+      .send({})
+      .expect(202);
+    expect(res.body.to).toBe('admin@company.com');
+    await request(app)
+      .post('/api/v1/admin/system/test-email')
+      .set(bearer(token))
+      .send({ to: 'Someone@Gmail.com' })
+      .expect(202);
+    const mail = await t.db.select().from(emailOutbox);
+    expect(mail.map((m) => [m.kind, m.to[0]])).toEqual([
+      ['test', 'admin@company.com'],
+      ['test', 'someone@gmail.com'],
+    ]);
+  });
 });

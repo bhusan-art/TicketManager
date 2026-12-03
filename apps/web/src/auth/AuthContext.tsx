@@ -1,4 +1,11 @@
-import { ROLE_LABELS, type AuthUser, type Role, type SessionResponse } from '@ticketmanager/shared';
+import {
+  isPasswordChangeRequired,
+  ROLE_LABELS,
+  type AuthUser,
+  type LoginResponse,
+  type Role,
+  type SessionResponse,
+} from '@ticketmanager/shared';
 import {
   createContext,
   useCallback,
@@ -24,7 +31,15 @@ interface AuthState {
   status: Status;
   user: AuthUser | null;
   /** `remember` keeps the sign-in for 30 days; otherwise it ends when the browser closes. */
-  signIn(email: string, password: string, remember?: boolean): Promise<void>;
+  /**
+   * Signs in. When the account still has a temporary password from an admin, nothing is signed
+   * in: the answer carries the token for choosing a new password first.
+   */
+  signIn(
+    email: string,
+    password: string,
+    remember?: boolean,
+  ): Promise<{ passwordChangeToken: string } | undefined>;
   signOut(): Promise<void>;
   switchRole(role: Role): Promise<void>;
   /** Re-reads the user after a change (e.g. password set). */
@@ -145,15 +160,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       user,
       async signIn(email, password, remember = false) {
-        const session = await apiPost<SessionResponse>('/auth/login', {
+        const answer = await apiPost<LoginResponse>('/auth/login', {
           email,
           password,
           remember,
         });
+        if (isPasswordChangeRequired(answer)) return { passwordChangeToken: answer.token };
+        const session = answer;
         restored.current = true;
         apply(session);
         setNotice(null);
         tellOtherTabs({ type: 'changed' });
+        return undefined;
       },
       async signOut() {
         try {

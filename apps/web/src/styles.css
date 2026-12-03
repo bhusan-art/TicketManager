@@ -2799,3 +2799,87 @@ tr.reversed td.num {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- Email delivery and temporary passwords ---- */
+
+.card-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.card-head-row h2 {
+  margin: 0;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0;
+}
+
+.kv dt {
+  color: var(--muted);
+}
+
+.kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.first-sign-in {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.first-sign-in legend {
+  font-weight: 600;
+  padding: 0 0.35rem;
+}
+
+.first-sign-in .check {
+  align-items: flex-start;
+}
+
+.temp-password {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+}
+
+.temp-password code {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0.45rem 0.8rem;
+  border-radius: 8px;
+  border: 1px dashed var(--primary-border);
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  user-select: all;
+}
+
+.confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.email-delivery {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.email-delivery p,
+.email-delivery .form-error {
+  margin: 0;
+}

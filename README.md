@@ -9,6 +9,7 @@ document centre and audit log, and the hardening for running it on a server (HTT
 limits, nightly backups with a tested restore). To run it on your Proxmox VM, follow
 [docs/DEPLOY.md](docs/DEPLOY.md). To install it as an app on a phone (APK) or a Windows laptop
 (MSI), or straight from the browser, follow [docs/APPS.md](docs/APPS.md).
+To send email to real inboxes (instead of the Mailpit test catcher), see [docs/EMAIL.md](docs/EMAIL.md).
 
 ## Run it on your computer (Windows, VS Code)
 

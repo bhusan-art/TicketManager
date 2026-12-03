@@ -9,9 +9,11 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { FormError } from '../../components/forms';
+import { MailDeliveryWarning, useMailDelivery } from '../../components/MailDelivery';
 import { ApiError, apiGet } from '../../lib/api';
 
 export function Users() {
+  const delivery = useMailDelivery();
   const [params, setParams] = useSearchParams();
   const [result, setResult] = useState<Paginated<UserSummary> | null>(null);
   const [departments, setDepartments] = useState<DepartmentSummary[]>([]);
@@ -72,6 +74,7 @@ export function Users() {
           </Link>
         </div>
       </div>
+      <MailDeliveryWarning delivery={delivery} />
 
       <div className="filters">
         <input
@@ -161,6 +164,9 @@ export function Users() {
                   </span>
                   {!u.hasPassword && !u.googleLinked && u.status === 'active' && (
                     <div className="muted small">Invite pending</div>
+                  )}
+                  {u.mustChangePassword && u.status === 'active' && (
+                    <div className="muted small">Temporary password</div>
                   )}
                 </td>
               </tr>

@@ -73,6 +73,41 @@ export function SystemStatusCard() {
         ))}
         <li>
           <span>
+            Email goes to
+            <span className="muted small">
+              {' '}
+              {email.delivery
+                ? email.delivery.mode === 'catcher'
+                  ? 'the test mail catcher (Mailpit), not real inboxes'
+                  : `${email.delivery.host}${email.delivery.connected ? '' : ` · ${email.delivery.error ?? 'failing'}`}`
+                : 'unknown (worker has not reported)'}
+            </span>{' '}
+            <Link to="/admin/settings#email-delivery" className="small">
+              Settings
+            </Link>
+          </span>
+          <span
+            className={`pill ${
+              !email.delivery
+                ? 'pending'
+                : email.delivery.mode === 'catcher'
+                  ? 'pending'
+                  : email.delivery.connected
+                    ? 'up'
+                    : 'down'
+            }`}
+          >
+            {!email.delivery
+              ? 'Unknown'
+              : email.delivery.mode === 'catcher'
+                ? 'Test only'
+                : email.delivery.connected
+                  ? 'Real inboxes'
+                  : 'Failing'}
+          </span>
+        </li>
+        <li>
+          <span>
             Emails waiting
             {email.failed > 0 && (
               <span className="muted small">
