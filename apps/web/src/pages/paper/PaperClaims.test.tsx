@@ -47,8 +47,8 @@ describe('paper claims', () => {
       'POST /vouchers': () => ({ status: 201, body: paperDraft }),
       'GET /vouchers/v9': () => ({ status: 200, body: paperDraft }),
     });
-    renderApp('/paper-claims/new');
-    expect(await screen.findByRole('heading', { name: 'Paper claim' })).toBeInTheDocument();
+    renderApp('/manual-claims/new');
+    expect(await screen.findByRole('heading', { name: 'Manual claim' })).toBeInTheDocument();
 
     // Saving without choosing the employee is stopped.
     await userEvent.type(screen.getByLabelText('Purpose'), 'Client visit');
@@ -91,9 +91,9 @@ describe('paper claims', () => {
     expect(
       await screen.findByText(/Neha Joshi typed this in from Rahul Das.s paper form/),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '← Paper claims' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '← Manual claims' })).toHaveAttribute(
       'href',
-      '/paper-claims',
+      '/manual-claims',
     );
   });
 });

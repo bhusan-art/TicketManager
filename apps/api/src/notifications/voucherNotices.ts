@@ -102,8 +102,8 @@ export async function notifyVoucherEvent(db: DbOrTx, e: NewVoucherEvent, eventId
       if (e.type === 'submitted' && v.enteredById && v.enteredById !== v.employeeId) {
         await send(
           {
-            title: `${num} was entered from your paper claim`,
-            body: `${actor} typed in your paper claim of ${total}${purpose}. You can follow it here.`,
+            title: `${num} was entered from your manual claim`,
+            body: `${actor} typed in your manual claim of ${total}${purpose}. You can follow it here.`,
           },
           [owner],
         );

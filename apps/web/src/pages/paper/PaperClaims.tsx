@@ -6,7 +6,7 @@ import { FormError } from '../../components/forms';
 import { VoucherStatus, formatDay } from '../../components/VoucherStatus';
 import { ApiError, apiGet } from '../../lib/api';
 
-/** Accounts: the paper claims they typed in for employees, newest first. */
+/** Accounts: the manual claims they typed in for employees, newest first. */
 export function PaperClaims() {
   const navigate = useNavigate();
   const [result, setResult] = useState<Paginated<VoucherSummary> | null>(null);
@@ -17,7 +17,7 @@ export function PaperClaims() {
     apiGet<Paginated<VoucherSummary>>('/vouchers?entered=true&pageSize=50').then(
       (r) => active && setResult(r),
       (e: unknown) =>
-        active && setError(e instanceof ApiError ? e.message : 'Could not load paper claims'),
+        active && setError(e instanceof ApiError ? e.message : 'Could not load manual claims'),
     );
     return () => {
       active = false;
@@ -28,15 +28,15 @@ export function PaperClaims() {
     <section>
       <div className="page-head">
         <div>
-          <h1>Paper claims</h1>
+          <h1>Manual claims</h1>
           <p className="muted">
             Claims handed in on paper. Type one in for the employee, attach the scanned form and
             bills, and send it. It then goes through the usual approvals, and the employee can
             follow it in the app.
           </p>
         </div>
-        <Link to="/paper-claims/new" className="btn btn-primary">
-          <Plus size={16} aria-hidden /> Enter a paper claim
+        <Link to="/manual-claims/new" className="btn btn-primary">
+          <Plus size={16} aria-hidden /> Enter a manual claim
         </Link>
       </div>
 
@@ -73,7 +73,7 @@ export function PaperClaims() {
             {result && result.data.length === 0 && (
               <tr>
                 <td colSpan={6} className="empty">
-                  No paper claims yet.
+                  No manual claims yet.
                 </td>
               </tr>
             )}

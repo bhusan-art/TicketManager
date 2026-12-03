@@ -98,7 +98,7 @@ describeWithDb('paper claims typed in by Accounts', () => {
     expect((await as(amit).get('/approvals')).body.data).toHaveLength(1);
     const notes = (await as(rahul).get('/notifications')).body.data;
     expect(notes.map((n: { title: string }) => n.title)).toContain(
-      `${sent.body.number} was entered from your paper claim`,
+      `${sent.body.number} was entered from your manual claim`,
     );
   });
 

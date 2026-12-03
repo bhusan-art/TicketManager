@@ -31,7 +31,7 @@ const BACK: Record<string, { to: string; label: string }> = {
   approvals: { to: '/approvals', label: 'Approvals' },
   verification: { to: '/verification', label: 'Verification' },
   payments: { to: '/payments', label: 'Payments' },
-  paper: { to: '/paper-claims', label: 'Paper claims' },
+  paper: { to: '/manual-claims', label: 'Manual claims' },
 };
 
 export function VoucherDetails() {
@@ -231,7 +231,7 @@ export function VoucherDetails() {
         <div className="page-main">
           {v.enteredBy && (
             <div className="card wide callout">
-              <strong>Paper claim</strong>
+              <strong>Manual claim</strong>
               <span className="muted small">
                 {v.enteredBy.name} typed this in from {v.employee.name}&apos;s paper form.
                 {v.approvalStatus === 'draft' && v.can.submit

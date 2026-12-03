@@ -30,7 +30,7 @@ a **Take a photo** button next to "browse files":
   **Capture**, then **Use photo** (or **Retake**). **Switch camera** appears when there is
   more than one camera.
 
-Paper claims and advance requests don't have bill uploads, so they have no camera button.
+Manual claims and advance requests don't have bill uploads, so they have no camera button.
 
 ### Camera and HTTPS
 

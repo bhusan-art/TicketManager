@@ -92,8 +92,8 @@ const NAV: NavItem[] = [
   },
   { to: '/payments', label: 'Payments', icon: Wallet, roles: ['accounts'], group: 'Accounts' },
   {
-    to: '/paper-claims',
-    label: 'Paper claims',
+    to: '/manual-claims',
+    label: 'Manual claims',
     icon: FilePen,
     roles: ['accounts'],
     group: 'Accounts',

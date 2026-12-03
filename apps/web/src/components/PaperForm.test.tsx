@@ -19,7 +19,7 @@ describe('paper claim form', () => {
       }),
     });
     renderApp('/expenses');
-    await userEvent.click(await screen.findByRole('button', { name: /Paper claim form/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Manual claim form/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Try again in a minute');
     expect(calls.some((c) => c.key === 'GET /forms/claim.pdf')).toBe(true);
   });

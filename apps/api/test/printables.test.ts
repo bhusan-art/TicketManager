@@ -50,7 +50,7 @@ describeWithDb('printable forms', () => {
     const res = await pdf(rahul, '/forms/claim.pdf');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toBe('application/pdf');
-    expect(res.headers['content-disposition']).toContain('paper-claim-form.pdf');
+    expect(res.headers['content-disposition']).toContain('manual-claim-form.pdf');
     expect(Buffer.from(res.body).subarray(0, 5).toString()).toBe('%PDF-');
     keep('paper-claim-form.pdf', res.body);
     await request(ctx.app).get('/api/v1/forms/claim.pdf').expect(401);
