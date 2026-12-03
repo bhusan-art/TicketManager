@@ -195,7 +195,8 @@ Every endpoint in later phases follows these.
 
 ### Google sign-in (optional)
 
-Follow "Google sign-in setup" in the build plan to create an OAuth client, with:
+Step-by-step guide: [docs/GOOGLE_SIGNIN.md](docs/GOOGLE_SIGNIN.md). In short, create an OAuth
+client (type **Web application**) with:
 
 - Authorized JavaScript origin: your `PUBLIC_URL`, e.g. `http://localhost:9080`
 - Authorized redirect URI: `PUBLIC_URL` + `/api/v1/auth/google/callback`, e.g.
