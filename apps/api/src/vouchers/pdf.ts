@@ -41,9 +41,8 @@ const day = (iso: string | null) =>
 const when = (iso: string | null) => (iso ? dateTimeFormat.format(new Date(iso)) : '-');
 
 /**
- * The company logo printed in the voucher's top-left corner. Drop a PNG or JPEG at
- * apps/api/assets/voucher-logo.png (or .jpg) and it is used; without one the corner shows an
- * empty logo box.
+ * The logo that comes with the app, at apps/api/assets/voucher-logo.png (or .jpg). An admin can
+ * replace it from Settings; see settings/voucherLogo.ts.
  */
 const ASSETS = fileURLToPath(new URL('../../assets/', import.meta.url));
 export function voucherLogoPath(): string | null {
@@ -84,7 +83,14 @@ function fitLines(doc: Doc, text: string, widths: number[]): string[] {
  * Category / Particulars, Cash/Cheque, To, At / Purpose, Rupees in words, the Amount box, and
  * Prepared / Checked / Approved By. Drawn in the top half of the first page; returns its bottom.
  */
-function drawRecordVoucher(doc: Doc, v: VoucherDetail, left: number, top: number, width: number) {
+function drawRecordVoucher(
+  doc: Doc,
+  v: VoucherDetail,
+  logo: Buffer | null,
+  left: number,
+  top: number,
+  width: number,
+) {
   const H = 330;
   const rv = recordVoucherView(v);
   const total = rv.totalPaise;
@@ -93,7 +99,6 @@ function drawRecordVoucher(doc: Doc, v: VoucherDetail, left: number, top: number
 
   // Header: logo, title, voucher number and date.
   const rightX = left + width - 165;
-  const logo = voucherLogoPath();
   if (logo) {
     doc.image(logo, left + 12, top + 9, { fit: [124, 50], valign: 'center' });
   } else {
@@ -209,7 +214,7 @@ function drawRecordVoucher(doc: Doc, v: VoucherDetail, left: number, top: number
   };
   const cats = rv.amounts.map((a) => [a.name, a.paise] as const);
   const maxRows = Math.floor((boxBottom - totalH - boxTop - 24) / 22);
-  if (cats.length > 1) {
+  if (cats.length > 0) {
     const shown = cats.length > maxRows ? cats.slice(0, maxRows - 1) : cats;
     shown.forEach(([name, paise], i) => {
       const y = boxTop + 24 + i * 22;
@@ -319,7 +324,11 @@ function drawRecordVoucher(doc: Doc, v: VoucherDetail, left: number, top: number
 }
 
 /** The printable voucher: header, claimant, lines, GST summary, proofs and signature boxes. */
-export function renderVoucherPdf(v: VoucherDetail): Promise<Buffer> {
+export function renderVoucherPdf(
+  v: VoucherDetail,
+  /** The company logo (see settings/voucherLogo.ts). Null draws an empty logo box. */
+  logo: Buffer | null = null,
+): Promise<Buffer> {
   const doc = new PDFDocument({
     size: 'A4',
     margin: 40,
@@ -345,7 +354,7 @@ export function renderVoucherPdf(v: VoucherDetail): Promise<Buffer> {
   };
 
   // ---- The paper Record Voucher, then the claim's details under it ----
-  const voucherBottom = drawRecordVoucher(doc, v, left, 40, width);
+  const voucherBottom = drawRecordVoucher(doc, v, logo, left, 40, width);
   doc
     .font('Helvetica-Bold')
     .fontSize(11)

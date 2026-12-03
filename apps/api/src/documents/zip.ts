@@ -12,6 +12,7 @@ import type { AuthContext } from '../auth/middleware.js';
 import type { DbOrTx } from '../db/client.js';
 import { files, voucherAttachments, vouchers } from '../db/schema.js';
 import { renderVoucherPdf } from '../vouchers/pdf.js';
+import { getVoucherLogo } from '../settings/voucherLogo.js';
 import { getVoucherDetail } from '../vouchers/queries.js';
 import { canView } from '../vouchers/workflow.js';
 import { renderStatementPdf } from './statement.js';
@@ -108,6 +109,7 @@ export async function buildVoucherZip(
   const usedFolders = new Set<string>();
   const included: VoucherDetail[] = [];
 
+  const logo = (await getVoucherLogo(db))?.data ?? null;
   for (const id of voucherIds) {
     const [row] = await db.select().from(vouchers).where(eq(vouchers.id, id));
     if (!row || !canView(auth, row)) continue;
@@ -121,7 +123,7 @@ export async function buildVoucherZip(
     usedFolders.add(folder);
 
     const listed: string[] = [];
-    add(`${folder}/${number}.pdf`, await renderVoucherPdf(v), false);
+    add(`${folder}/${number}.pdf`, await renderVoucherPdf(v, logo), false);
     listed.push(`${number}.pdf`);
     if (includeProofs) {
       for (const [path, data] of await proofs(db, v)) {

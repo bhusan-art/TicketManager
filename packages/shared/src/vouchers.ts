@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Ref } from './auth.js';
-import type { Payment } from './payments.js';
+import type { Payment, PaymentMode } from './payments.js';
 import type { VoucherEvent, VoucherPermissions } from './workflow.js';
 import { MAX_AMOUNT_PAISE } from './money.js';
 
@@ -177,12 +177,27 @@ export const EXPENSE_KIND_LABELS: Record<ExpenseKind, string> = {
   office: 'Office expense',
 };
 
+/**
+ * Payment modes an employee can ask for. The same list as PAYMENT_MODES in payments.ts, repeated
+ * here because payments.ts imports from this file.
+ */
+const PREFERRED_PAYMENT_MODES = [
+  'bank_transfer',
+  'upi',
+  'cheque',
+  'cash',
+] as const satisfies readonly PaymentMode[];
+
 export const createVoucherSchema = z.object({
   purpose: optionalText(200),
   /** Project or office expense. Needed to submit. */
   expenseKind: z.enum(EXPENSE_KINDS).nullable().optional(),
   /** Where the expense happened, e.g. "Pune site". Needed to submit. */
   location: optionalText(120),
+  /** The voucher's "Particulars". Empty: the voucher lists the line descriptions. */
+  particulars: optionalText(300),
+  /** The voucher's "Cash/Cheque": how the employee would like to be paid. */
+  preferredPaymentMode: z.enum(PREFERRED_PAYMENT_MODES).nullable().optional(),
   /** An open advance of the employee's that this claim settles. */
   advanceId: z.uuid().nullable().optional(),
   /** The company project the expense was for, if any. */
@@ -281,6 +296,10 @@ export interface VoucherDetail {
   department: Ref | null;
   expenseKind: ExpenseKind | null;
   location: string | null;
+  /** The voucher's "Particulars", as the employee wrote them. */
+  particulars: string | null;
+  /** How the employee would like to be paid. Accounts' actual payment wins once made. */
+  preferredPaymentMode: PaymentMode | null;
   /** The project the expense was for. */
   project: Ref | null;
   /** Reporting manager at the time of submission. */

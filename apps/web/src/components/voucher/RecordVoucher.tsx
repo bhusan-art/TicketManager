@@ -6,6 +6,9 @@ import {
   type Signatory,
   type VoucherDetail,
 } from '@ticketmanager/shared';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { useAuth } from '../../auth/AuthContext';
 
 /**
  * The claim drawn as the company's paper "Record Voucher", the same layout as the PDF:
@@ -14,6 +17,7 @@ import {
  */
 export function RecordVoucher({ voucher }: { voucher: VoucherDetail }) {
   const rv = recordVoucherView(voucher);
+  const { user } = useAuth();
   const split = (paise: number) => {
     const [rupees, ps] = formatAmount(paise).split('.');
     return [rupees ?? '0', ps ?? '00'] as const;
@@ -24,11 +28,14 @@ export function RecordVoucher({ voucher }: { voucher: VoucherDetail }) {
   return (
     <article className="record-voucher" aria-label={`Record Voucher ${rv.number}`}>
       <header className="rv-head">
-        <img
-          className="rv-logo"
-          src="/voucher-logo.png"
-          alt="SCORIGX Innovations Private Limited"
-        />
+        <div className="rv-logo-cell">
+          <VoucherLogo />
+          {user?.activeRole === 'admin' && (
+            <Link className="rv-logo-change" to="/admin/settings#voucher-logo">
+              Change logo
+            </Link>
+          )}
+        </div>
         <div className="rv-title">
           <h2>RECORD VOUCHER</h2>
           <span>
@@ -73,19 +80,18 @@ export function RecordVoucher({ voucher }: { voucher: VoucherDetail }) {
             </tr>
           </thead>
           <tbody>
-            {rv.amounts.length > 1 &&
-              rv.amounts.map((a) => {
-                const [rs, ps] = split(a.paise);
-                return (
-                  <tr key={a.name}>
-                    <td>
-                      <span className="rv-cat">{a.name}</span>
-                      {rs}
-                    </td>
-                    <td>{ps}</td>
-                  </tr>
-                );
-              })}
+            {rv.amounts.map((a) => {
+              const [rs, ps] = split(a.paise);
+              return (
+                <tr key={a.name}>
+                  <td>
+                    <span className="rv-cat">{a.name}</span>
+                    {rs}
+                  </td>
+                  <td>{ps}</td>
+                </tr>
+              );
+            })}
             <tr className="rv-spacer">
               <td />
               <td />
@@ -106,6 +112,23 @@ export function RecordVoucher({ voucher }: { voucher: VoucherDetail }) {
         <RvSign label="Approved By" who={sig.approved} />
       </footer>
     </article>
+  );
+}
+
+/**
+ * The company logo an admin set in Settings (or the one that came with the app). `version`
+ * changes the URL right after an upload, so the new image shows without a reload.
+ */
+export function VoucherLogo({ version }: { version?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <span className="rv-logo rv-logo-empty">Company logo</span>;
+  return (
+    <img
+      className="rv-logo"
+      src={`/api/v1/voucher-logo${version ? `?v=${version}` : ''}`}
+      alt="Company logo"
+      onError={() => setFailed(true)}
+    />
   );
 }
 

@@ -39,6 +39,7 @@ import { formsRouter } from './documents/formsRoutes.js';
 import { searchRouter } from './search/routes.js';
 import { chatInboxRouter } from './chat/inbox.js';
 import { chatRouter } from './chat/routes.js';
+import { voucherLogoAdminRouter, voucherLogoRouter } from './settings/voucherLogo.js';
 
 export interface AppOptions {
   logger: Logger;
@@ -143,6 +144,8 @@ export function createApp(options: AppOptions) {
       }),
     );
     api.use('/admin/settings/notifications', notificationSettingsRouter(services));
+    api.use('/voucher-logo', voucherLogoRouter(services));
+    api.use('/admin/settings/voucher-logo', voucherLogoAdminRouter(services));
     api.use('/exports', exportsRouter(services));
     api.use('/audit', auditRouter(services));
   }
