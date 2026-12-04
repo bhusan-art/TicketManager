@@ -139,8 +139,7 @@ ipcMain.handle('setup:test', async (_event, input, trustSelfSigned) => {
     if (/CERT|certificate/i.test(text)) {
       return {
         ok: false,
-        message:
-          'The server certificate is not trusted. If your server uses a self-signed certificate, tick the box below and try again.',
+        message: `This computer doesn't trust the server's certificate yet. If your office uses its own certificate authority, download ${url.replace(/^https:/, 'http:')}/ca.crt, open it, choose Install Certificate > Local Machine > Trusted Root Certification Authorities, then restart TicketManager. For a self-signed certificate, tick the box below instead.`,
       };
     }
     return {

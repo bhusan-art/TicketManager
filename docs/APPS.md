@@ -94,6 +94,9 @@ available – Reload".
    `http://192.168.1.20:9080`) and tap **Connect**. The app checks the address and remembers it.
 5. The first time you tap **Take a photo**, allow camera access.
 
+**Office certificate authority:** if the server uses one, install it on the phone first
+([TLS.md](TLS.md#6-install-the-ca-on-each-device)); the app trusts it then.
+
 **Change the server later:** press and hold the TicketManager icon, then tap
 **Change server address**. If the server can't be reached, the app also offers
 **Change server**.
@@ -120,8 +123,9 @@ with the `.msi` inside), or `TicketManager-<version>-x64.msi` on a release.
 3. It installs for your Windows user (no administrator needed), adds Start menu and desktop
    shortcuts, and opens TicketManager.
 4. The first time, type the server address, click **Test connection**, then
-   **Save and open**. If the server uses a self-signed certificate (`deploy/self-signed-cert.sh`),
-   tick **The server uses a self-signed certificate**.
+   **Save and open**. If the server uses the office certificate authority, install it in
+   Windows first ([TLS.md](TLS.md#6-install-the-ca-on-each-device)). Only for a self-signed
+   certificate (`deploy/self-signed-cert.sh`), tick **The server uses a self-signed certificate**.
 5. The first time you press **Take a photo**, the webcam turns on. No extra prompt is needed;
    the Windows app allows the camera for the TicketManager server only, never the microphone.
 

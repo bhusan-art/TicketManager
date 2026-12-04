@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   The server is often on the office network over plain http (for example http://192.168.1.20:9080)
-  until it moves to a domain with HTTPS, so cleartext is allowed. Certificates the person installed
-  on the phone (Settings > Security > Install certificate) are trusted, for servers that use a
-  self-signed certificate.
+  until it moves to a domain with HTTPS, so cleartext is allowed. Certificate authorities the person
+  installed on the phone (Settings > Security > Install a certificate > CA certificate) are trusted,
+  for servers that use the office certificate authority (deploy/office-ca.sh, docs/TLS.md).
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">

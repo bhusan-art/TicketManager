@@ -216,6 +216,15 @@ public class MainActivity extends Activity {
         dialog.show();
     }
 
+    /** True when the server's certificate isn't trusted (rather than the connection failing). */
+    private static boolean isTrustProblem(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof java.security.cert.CertificateException
+                    || t instanceof java.security.cert.CertPathValidatorException) return true;
+        }
+        return false;
+    }
+
     /** Calls /api/v1/health so a typo is caught before the address is saved. */
     private void checkServer(String url, AlertDialog dialog) {
         Toast.makeText(this, "Checking " + url + "…", Toast.LENGTH_SHORT).show();
@@ -231,9 +240,23 @@ public class MainActivity extends Activity {
                 if (!text.contains("\"status\"")) {
                     problem = "The server answered, but it doesn't look like TicketManager (HTTP " + code + ").";
                 }
+            } catch (javax.net.ssl.SSLPeerUnverifiedException e) {
+                problem = "The server's certificate is for a different name than " + url
+                        + ". Use the address your admin gave you.";
             } catch (javax.net.ssl.SSLException e) {
-                problem = "The server's certificate is not trusted by this phone. Install the server "
-                        + "certificate in Settings > Security, or use the http:// address.";
+                if (isTrustProblem(e)) {
+                    problem = "This phone doesn't trust the server's certificate yet. Open "
+                            + url.replaceFirst("^https://", "http://") + "/ca.crt in Chrome, then "
+                            + "Settings > Security > Encryption & credentials > Install a certificate "
+                            + "> CA certificate, and try again.";
+                } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                    // Android 9 and older can't check a TLS 1.3-only server from here, but the
+                    // app's web view (kept up to date by Play Store) can, so go ahead.
+                    problem = null;
+                } else {
+                    problem = "Could not make a secure connection to " + url + ". Ask your admin "
+                            + "to check the server's HTTPS settings.";
+                }
             } catch (IOException e) {
                 problem = "Could not reach " + url + ". Is the server running, and is the phone on "
                         + "the same Wi-Fi as the server?";

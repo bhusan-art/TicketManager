@@ -11,3 +11,5 @@ backups/
 deploy/certs/*
 !deploy/certs/README.md
 deploy/acme/
+
+deploy/ca/
