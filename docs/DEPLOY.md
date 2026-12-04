@@ -102,7 +102,8 @@ If you edit it by hand, `chmod 600 .env` so only you can read it.
 
 nginx serves HTTPS as soon as `deploy/certs/fullchain.pem` and `deploy/certs/privkey.pem`
 exist, and redirects plain HTTP to `PUBLIC_URL`. It reloads every 6 hours, so renewed
-certificates are picked up without a restart. Pick one way:
+certificates are picked up without a restart. HTTPS accepts TLS 1.3 only (`TLS_MIN_VERSION` in
+`.env`). [TLS.md](TLS.md) explains the choices in plain words. Pick one way:
 
 **A. Let's Encrypt, server reachable from the internet on port 80.** Start the app over HTTP
 first (step 6), then:
@@ -130,7 +131,11 @@ Certbot renews both kinds by itself (a systemd timer) and runs the hook each tim
 `deploy/certs/fullchain.pem` (certificate plus intermediates) and the key to
 `deploy/certs/privkey.pem`.
 
-**D. Just trying it out:** `./deploy/self-signed-cert.sh expenses.yourcompany.com`. Browsers
+**D. Your own office certificate authority** (office-only, no Let's Encrypt):
+`./deploy/office-ca.sh init expenses.yourcompany.com 192.168.1.20`, then install the CA on each
+device from `http://<server>/ca.crt`. Full steps, including automatic renewal: [TLS.md](TLS.md#b-your-own-office-ca).
+
+**E. Just trying it out:** `./deploy/self-signed-cert.sh expenses.yourcompany.com`. Browsers
 warn, and Google sign-in won't work with it.
 
 ## 6. Check, then start
@@ -258,6 +263,7 @@ Start with `./deploy/preflight.sh`: it names most problems and what to do about 
 | `api` keeps restarting                                              | `docker compose logs api`. "Invalid environment configuration" names the setting to fix                       |
 | `password authentication failed` after changing `POSTGRES_PASSWORD` | The database keeps its first password. Put the old one back, or change it inside PostgreSQL first             |
 | Browser warns about the certificate                                 | Self-signed or wrong name: check `deploy/certs` and that `PUBLIC_URL` matches the name                        |
+| Old phone or PC can't connect over HTTPS                            | Too old for TLS 1.3: set `TLS_MIN_VERSION=1.2` in `.env`, then `docker compose up -d web` (see TLS.md)        |
 | HTTP doesn't redirect to HTTPS                                      | `docker compose logs web` should say "HTTPS on". Both certificate files must exist                            |
 | "Too many requests"                                                 | Wait a minute. Many people behind one address (VPN)? Raise the `rate=` values in `apps/web/nginx/common.conf` |
 | Emails stay "Waiting to send"                                       | Admin → Email log shows the error; check `SMTP_*` in `.env`, then `docker compose up -d worker`               |

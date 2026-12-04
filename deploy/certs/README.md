@@ -9,4 +9,7 @@ Put the certificate for your domain here, then restart the web container
 When both files exist, nginx serves HTTPS on `HTTPS_PORT` and redirects plain HTTP to
 `PUBLIC_URL`, which must then start with `https://`. Without them it serves plain HTTP.
 
-These files are ignored by git. See docs/DEPLOY.md for getting a certificate.
+With the office certificate authority (`deploy/office-ca.sh`), `ca.crt` is here too, and staff
+download it from `http://<server>/ca.crt`.
+
+These files are ignored by git. See docs/TLS.md and docs/DEPLOY.md for getting a certificate.

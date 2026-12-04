@@ -206,7 +206,7 @@ include it.
 
 Next:
   1. Point $domain at this machine (DNS A record).
-  2. Get a certificate (docs/DEPLOY.md step 5).
+  2. Get a certificate (docs/TLS.md): Let's Encrypt, or ./deploy/office-ca.sh init $domain
   3. ./deploy/preflight.sh       checks everything
   4. docker compose up -d --build
   5. ./deploy/preflight.sh       again, to check the running app

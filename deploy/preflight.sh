@@ -158,8 +158,27 @@ else
   fi
   [[ "$(openssl x509 -in "$cert" -noout -issuer 2>/dev/null | sed 's/^issuer=//')" == \
     "$(openssl x509 -in "$cert" -noout -subject 2>/dev/null | sed 's/^subject=//')" ]] &&
-    warn "the certificate is self-signed: browsers warn and Google sign-in won't work"
+    warn "the certificate is self-signed: browsers warn and Google sign-in won't work (docs/TLS.md has a better way)"
+  if [[ -f deploy/certs/ca.crt ]]; then
+    # Office certificate authority (deploy/office-ca.sh).
+    if openssl verify -CAfile deploy/certs/ca.crt -untrusted "$cert" "$cert" >/dev/null 2>&1; then
+      ok "the certificate is signed by the office CA (SHA-256 $(openssl x509 -in deploy/certs/ca.crt -noout -fingerprint -sha256 | cut -d= -f2 | cut -c1-23)…)"
+    else
+      fail "the certificate is not signed by the office CA in deploy/certs/ca.crt (./deploy/office-ca.sh renew --force)"
+    fi
+    [[ -f deploy/ca/root.key ]] &&
+      warn "the office CA root key is still on this server: copy deploy/ca/root.key to a USB stick, then delete it (docs/TLS.md)"
+    if [[ -f deploy/ca/issuing.crt ]] && ! openssl x509 -in deploy/ca/issuing.crt -noout -checkend $((90 * 86400)) >/dev/null 2>&1; then
+      warn "the office issuing CA ends $(openssl x509 -in deploy/ca/issuing.crt -noout -enddate | cut -d= -f2): renewing it needs the root key (docs/TLS.md)"
+    fi
+  fi
 fi
+tls_min=$(env_value TLS_MIN_VERSION)
+case "${tls_min:-1.3}" in
+  1.3) ok "HTTPS accepts TLS 1.3 only" ;;
+  1.2) warn "TLS_MIN_VERSION=1.2: old devices can use TLS 1.2 too. Use 1.3 once they're replaced" ;;
+  *) fail "TLS_MIN_VERSION must be 1.3 or 1.2 (now: $tls_min)" ;;
+esac
 
 # ---------------------------------------------------------------------------------------------
 section "Disk and backups"
@@ -208,6 +227,15 @@ if $running; then
         "https://$domain:${https_port:-443}/api/v1/health")
       [[ "$body" == *'"status":"ok"'* ]] && ok "https://$domain/api/v1/health answers ok" ||
         fail "the health check over HTTPS didn't answer ok: ${body:-no answer}"
+      if command -v openssl >/dev/null; then
+        hello() { echo | openssl s_client -connect "127.0.0.1:${https_port:-443}" -servername "$domain" "$@" 2>/dev/null; }
+        hello -tls1_3 | grep -q 'New, TLSv1.3' && ok "HTTPS speaks TLS 1.3" || fail "HTTPS doesn't accept TLS 1.3"
+        if [[ "${tls_min:-1.3}" == 1.3 ]]; then
+          hello -tls1_2 | grep -q 'Cipher is ECDHE' &&
+            fail "HTTPS still accepts TLS 1.2: docker compose up -d --build web" ||
+            ok "HTTPS refuses TLS 1.2 and older"
+        fi
+      fi
       location=$(curl -s --noproxy '*' -o /dev/null -w '%{redirect_url}' --max-time 10 \
         -H "Host: $domain" "http://127.0.0.1:${web_port:-80}/")
       [[ "$location" == https://* ]] && ok "plain HTTP redirects to HTTPS" ||
