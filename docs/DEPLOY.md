@@ -1,5 +1,8 @@
 # Deploying TicketManager on a Proxmox VM
 
+> **Quicker:** [INSTALL.md](INSTALL.md) does steps 2 to 6 with one command
+> (`deploy/install.sh`). This runbook is the manual way, and explains what that script does.
+
 This runbook takes you from an empty Proxmox host to TicketManager running over HTTPS with
 nightly backups. It takes about an hour the first time. Commands run on the VM unless the step
 says otherwise.
@@ -213,6 +216,9 @@ Then step 5 for the certificate. Practise this once on a spare VM, so you know i
 long it takes. CI runs the same backup, wipe and restore on every pull request.
 
 ## 9. Updating
+
+If you installed with `deploy/install.sh`, run `sudo /opt/ticketmanager/deploy/install.sh`:
+it does all of the below. By hand:
 
 ```bash
 cd /opt/ticketmanager

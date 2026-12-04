@@ -144,7 +144,9 @@ else
     fail "privkey.pem doesn't belong to fullchain.pem (or one of them is unreadable)"
   fi
   if [[ -n "${domain:-}" ]]; then
-    openssl x509 -in "$cert" -noout -checkhost "$domain" 2>/dev/null | grep -q 'does match' &&
+    check=-checkhost
+    [[ "$domain" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] && check=-checkip
+    openssl x509 -in "$cert" -noout "$check" "$domain" 2>/dev/null | grep -q 'does match' &&
       ok "the certificate is for $domain" ||
       fail "the certificate is not for $domain: $(openssl x509 -in "$cert" -noout -subject 2>/dev/null)"
   fi
