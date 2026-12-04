@@ -6,7 +6,8 @@ import { App } from './App';
 import { AuthProvider } from './auth/AuthContext';
 import { setAccessToken } from './lib/api';
 
-type Handler = (body: unknown) => { status: number; body?: unknown };
+type Reply = { status: number; body?: unknown };
+type Handler = (body: unknown) => Reply | Promise<Reply>;
 export type Routes = Record<string, Handler>;
 
 /** Mocks fetch with handlers keyed by "METHOD /path" (path without /api/v1 and query). */
@@ -29,7 +30,7 @@ export function mockApi(routes: Routes) {
     });
     const handler = routes[key];
     const result = handler
-      ? handler(body)
+      ? await handler(body)
       : { status: 404, body: { error: { code: 'NOT_FOUND', message: 'nope' } } };
     return {
       ok: result.status < 400,

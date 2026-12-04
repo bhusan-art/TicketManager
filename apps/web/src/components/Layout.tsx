@@ -29,6 +29,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { useAuth, useUser } from '../auth/AuthContext';
 import { useUnreadCount } from '../lib/notifications';
+import { useChatKeySharing } from '../lib/chatKeys';
 import { useInstallPrompt } from '../lib/install';
 import { useOnline, usePhone } from '../lib/media';
 import { initials } from '../lib/initials';
@@ -179,6 +180,7 @@ export function Layout() {
   const online = useOnline();
   const main = useRef<HTMLElement>(null);
   useTableLabels(main);
+  useChatKeySharing(user.id);
 
   // The account or role changed in another tab: start again from the dashboard, so nothing from
   // the previous person's screens (forms, buttons, figures) stays on show.

@@ -24,6 +24,7 @@ import {
   APPROVAL_STATUSES,
   BACKUP_RUN_STATUSES,
   CATEGORY_STATUSES,
+  CHAT_TEAMS,
   EMAIL_KINDS,
   EMAIL_STATUSES,
   EMPLOYMENT_TYPES,
@@ -560,13 +561,100 @@ export const chatMessages = pgTable(
       .notNull()
       .references(() => users.id),
     authorRole: text('author_role', { enum: ROLES }).notNull(),
+    /** Scrambled in the sender's browser when keyId is set; plain text from before encryption. */
     body: text('body').notNull(),
+    keyId: uuid('key_id').references((): AnyPgColumn => chatKeys.id, { onDelete: 'cascade' }),
     createdAt: createdAt(),
   },
   (t) => [
     index('chat_messages_voucher_idx').on(t.voucherId, t.id),
     index('chat_messages_advance_idx').on(t.advanceId, t.id),
     check('chat_messages_one_parent', sql`(${t.voucherId} is null) <> (${t.advanceId} is null)`),
+  ],
+);
+
+/**
+ * A browser or app install that can read encrypted chats. Only its public key is stored; the
+ * private key never leaves the device.
+ */
+export const chatDevices = pgTable(
+  'chat_devices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    publicKey: text('public_key').notNull(),
+    label: text('label'),
+    createdAt: createdAt(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('chat_devices_user_idx').on(t.userId)],
+);
+
+/** The shared key of the Accounts or Director team, so new members can read older chats. */
+export const chatTeams = pgTable('chat_teams', {
+  team: text('team', { enum: CHAT_TEAMS }).primaryKey(),
+  publicKey: text('public_key').notNull(),
+  createdBy: uuid('created_by').references(() => users.id),
+  createdAt: createdAt(),
+});
+
+/** A team's private key, wrapped for one member's device. */
+export const chatTeamShares = pgTable(
+  'chat_team_shares',
+  {
+    team: text('team', { enum: CHAT_TEAMS })
+      .notNull()
+      .references(() => chatTeams.team, { onDelete: 'cascade' }),
+    deviceId: uuid('device_id')
+      .notNull()
+      .references(() => chatDevices.id, { onDelete: 'cascade' }),
+    wrapped: text('wrapped').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.team, t.deviceId] })],
+);
+
+/** The one key of the chat on a claim or advance. The key itself is only ever stored wrapped. */
+export const chatKeys = pgTable(
+  'chat_keys',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    voucherId: uuid('voucher_id').references(() => vouchers.id, { onDelete: 'cascade' }),
+    advanceId: uuid('advance_id').references(() => advances.id, { onDelete: 'cascade' }),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('chat_keys_voucher_idx').on(t.voucherId),
+    uniqueIndex('chat_keys_advance_idx').on(t.advanceId),
+    check('chat_keys_one_parent', sql`(${t.voucherId} is null) <> (${t.advanceId} is null)`),
+  ],
+);
+
+/** A chat key wrapped for one device or one team. */
+export const chatKeyShares = pgTable(
+  'chat_key_shares',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    keyId: uuid('key_id')
+      .notNull()
+      .references(() => chatKeys.id, { onDelete: 'cascade' }),
+    deviceId: uuid('device_id').references(() => chatDevices.id, { onDelete: 'cascade' }),
+    team: text('team', { enum: CHAT_TEAMS }).references(() => chatTeams.team, {
+      onDelete: 'cascade',
+    }),
+    wrapped: text('wrapped').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('chat_key_shares_device_idx').on(t.keyId, t.deviceId),
+    uniqueIndex('chat_key_shares_team_idx').on(t.keyId, t.team),
+    index('chat_key_shares_by_device_idx').on(t.deviceId),
+    check('chat_key_shares_one_target', sql`(${t.deviceId} is null) <> (${t.team} is null)`),
   ],
 );
 

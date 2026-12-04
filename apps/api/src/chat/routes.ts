@@ -1,6 +1,7 @@
 import {
   CHAT_PAGE,
   chatQuerySchema,
+  createChatKeySchema,
   postChatMessageSchema,
   type ChatMessage,
   type ChatThread,
@@ -13,14 +14,23 @@ import { notify, type Recipient } from '../notifications/notify.js';
 import { voucherLink } from '../notifications/voucherNotices.js';
 import { requireAuth } from '../auth/middleware.js';
 import type { DbOrTx, Tx } from '../db/client.js';
-import { advances, chatMessages, notifications, users, vouchers } from '../db/schema.js';
-import { conflict, notFound } from '../http/errors.js';
+import { advances, chatKeys, chatMessages, notifications, users, vouchers } from '../db/schema.js';
+import {
+  chatKeyOf,
+  chatPeople,
+  chatTargets,
+  keyAccess,
+  ownDevice,
+  storeChatShares,
+} from './keys.js';
+import { AppError, conflict, notFound } from '../http/errors.js';
 import { parseBody, parseParams, parseQuery } from '../http/validate.js';
 import { canViewAdvance } from '../advances/workflow.js';
 import { canView } from '../vouchers/workflow.js';
 import type { Services } from '../services.js';
 
 const idParams = z.object({ id: z.uuid() });
+const threadQuery = chatQuerySchema.extend({ device: z.uuid().optional() });
 type Kind = 'voucher' | 'advance';
 
 /** What the chat needs to know about the claim or advance it hangs off. */
@@ -97,6 +107,7 @@ async function readMessages(
     author: { id: m.authorId, name },
     authorRole: m.authorRole,
     body: m.body,
+    keyId: m.keyId,
     createdAt: m.createdAt.toISOString(),
   }));
 }
@@ -136,9 +147,11 @@ export function chatRouter(kind: Kind, { db }: Services) {
 
   router.get('/:id/chat', async (req, res) => {
     const { id } = parseParams(idParams, req);
-    const { after } = parseQuery(chatQuerySchema, req);
+    const { after, device } = parseQuery(threadQuery, req);
     const p = await loadParent(db, kind, req, id);
     const messages = await readMessages(db, kind, id, after);
+    const keyId = await chatKeyOf(db, kind, id);
+    const access = keyId ? await keyAccess(db, req.auth!, device, [keyId]) : new Map();
     // Reading the chat clears its notifications for the reader.
     await db
       .update(notifications)
@@ -151,16 +164,62 @@ export function chatRouter(kind: Kind, { db }: Services) {
           isNull(notifications.readAt),
         ),
       );
-    const thread: ChatThread = { messages, canPost: p.submitted };
+    const thread: ChatThread = {
+      messages,
+      canPost: p.submitted,
+      hasKey: !!keyId,
+      key: (keyId && access.get(keyId)) || null,
+    };
     res.json(thread);
+  });
+
+  /** Devices and teams the first sender wraps the new chat key for. */
+  router.get('/:id/chat/recipients', async (req, res) => {
+    const { id } = parseParams(idParams, req);
+    await loadParent(db, kind, req, id);
+    const parent = {
+      voucherId: kind === 'voucher' ? id : null,
+      advanceId: kind === 'advance' ? id : null,
+    };
+    res.json(await chatTargets(db, await chatPeople(db, parent)));
+  });
+
+  /** The first sender's app creates the chat key, wrapped for everyone in the chat. */
+  router.post('/:id/chat/key', async (req, res) => {
+    const { id } = parseParams(idParams, req);
+    const body = parseBody(createChatKeySchema, req);
+    const keyId = await db.transaction(async (tx: Tx) => {
+      const p = await loadParent(tx, kind, req, id);
+      if (!p.submitted) throw conflict(`You can chat once the ${p.label} has been submitted.`);
+      if (!(await ownDevice(tx, req.auth!.userId, body.device))) throw notFound('Device');
+      if (!body.shares.some((s) => s.deviceId === body.device)) {
+        throw new AppError('VALIDATION_FAILED', 'Keep a copy of the key for your own device');
+      }
+      const parent = {
+        voucherId: kind === 'voucher' ? id : null,
+        advanceId: kind === 'advance' ? id : null,
+      };
+      const [row] = await tx
+        .insert(chatKeys)
+        .values({ ...parent, createdBy: req.auth!.userId })
+        .onConflictDoNothing()
+        .returning({ id: chatKeys.id });
+      if (!row) throw conflict('This chat already has a key');
+      // The sender's own device may not be in the list yet if they look at it as Accounts.
+      const people = [...new Set([...(await chatPeople(tx, parent)), req.auth!.userId])];
+      await storeChatShares(tx, row.id, people, body.shares);
+      return row.id;
+    });
+    res.status(201).json({ id: keyId });
   });
 
   router.post('/:id/chat', async (req, res) => {
     const { id } = parseParams(idParams, req);
-    const { body } = parseBody(postChatMessageSchema, req);
+    const { body, keyId } = parseBody(postChatMessageSchema, req);
     const message = await db.transaction(async (tx: Tx) => {
       const p = await loadParent(tx, kind, req, id);
       if (!p.submitted) throw conflict(`You can chat once the ${p.label} has been submitted.`);
+      if ((await chatKeyOf(tx, kind, id)) !== keyId) throw conflict('The chat key has changed');
       const auth = req.auth!;
       const to = await recipients(tx, kind, p, auth.userId);
       const [row] = await tx
@@ -171,6 +230,7 @@ export function chatRouter(kind: Kind, { db }: Services) {
           authorId: auth.userId,
           authorRole: auth.activeRole,
           body,
+          keyId,
         })
         .returning();
       const author = (await nameOf(tx, auth.userId)) ?? 'Someone';
@@ -180,7 +240,7 @@ export function chatRouter(kind: Kind, { db }: Services) {
         {
           title: `New message on ${what}`,
           body: `${author} wrote in the chat on ${what}.`,
-          message: body.length > 200 ? `${body.slice(0, 200)}…` : body,
+          // Messages are end-to-end encrypted, so notices never carry the text.
           entityType: kind,
           entityId: id,
           eventType: 'chat',
@@ -197,6 +257,7 @@ export function chatRouter(kind: Kind, { db }: Services) {
       author: { id: message.authorId, name: message.name },
       authorRole: message.authorRole,
       body: message.body,
+      keyId: message.keyId,
       createdAt: message.createdAt.toISOString(),
     };
     res.status(201).json(out);

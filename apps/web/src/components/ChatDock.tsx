@@ -9,6 +9,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useUser } from '../auth/AuthContext';
 import { apiGet } from '../lib/api';
+import { cryptoAvailable, decryptMessage } from '../lib/chatCrypto';
+import { chatDevice, openChatKey } from '../lib/chatKeys';
 import { ClaimChat } from './ClaimChat';
 
 /** How often the closed button checks for unread chats, in ms. */
@@ -32,6 +34,29 @@ const when = (iso: string) => {
     today ? { hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short' },
   ).format(d);
 };
+
+/** Opens the last message of each conversation on this device, for the list's previews. */
+async function loadConversations(userId: string): Promise<ChatInbox> {
+  if (!cryptoAvailable()) return apiGet<ChatInbox>('/chats');
+  const device = await chatDevice(userId);
+  const inbox = await apiGet<ChatInbox>(`/chats?device=${device.id}`);
+  const conversations = await Promise.all(
+    inbox.conversations.map(async (c) => {
+      const last = c.lastMessage;
+      if (!last?.keyId) return c;
+      let body = 'Encrypted message';
+      if (c.key && c.key.keyId === last.keyId) {
+        try {
+          body = await decryptMessage(await openChatKey(device, c.key), last.keyId, last.body);
+        } catch {
+          // Shown as an encrypted message.
+        }
+      }
+      return { ...c, lastMessage: { ...last, body } };
+    }),
+  );
+  return { ...inbox, conversations };
+}
 
 const titleOf = (c: ChatConversation) => c.number ?? (c.kind === 'advance' ? 'Advance' : 'Claim');
 
@@ -58,14 +83,14 @@ export function ChatDock() {
   }, []);
 
   const loadInbox = useCallback(() => {
-    apiGet<ChatInbox>('/chats').then(
+    loadConversations(user.id).then(
       (r) => {
         setInbox(r.conversations);
         setUnread(r.unread);
       },
       () => setInbox((list) => list ?? []),
     );
-  }, []);
+  }, [user.id]);
 
   // The badge: on each page, every 30 seconds, and whenever notifications change.
   useEffect(() => {

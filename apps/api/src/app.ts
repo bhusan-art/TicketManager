@@ -39,6 +39,7 @@ import { vouchersRouter } from './vouchers/routes.js';
 import { formsRouter } from './documents/formsRoutes.js';
 import { searchRouter } from './search/routes.js';
 import { chatInboxRouter } from './chat/inbox.js';
+import { chatKeysRouter } from './chat/keys.js';
 import { chatRouter } from './chat/routes.js';
 import { voucherLogoAdminRouter, voucherLogoRouter } from './settings/voucherLogo.js';
 
@@ -136,6 +137,7 @@ export function createApp(options: AppOptions) {
     api.use('/search', searchRouter(services));
     api.use('/advances', chatRouter('advance', services));
     api.use('/chats', chatInboxRouter(services));
+    api.use('/chat-keys', chatKeysRouter(services));
     api.use('/notifications', notificationsRouter(services));
     api.use('/admin/emails', emailLogRouter(services));
     api.use(

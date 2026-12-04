@@ -1907,3 +1907,22 @@ h2 {
     padding-bottom: 6rem;
   }
 }
+
+/* End-to-end encrypted chat: the lock badge, the "waiting for a key" note and old messages. */
+.claim-chat-e2e {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  color: var(--accent, currentColor);
+  font-weight: 600;
+}
+.claim-chat-locked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+.claim-chat-plain {
+  font-style: italic;
+}
