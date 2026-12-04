@@ -63,6 +63,14 @@ doesn't, `docker compose logs <service>` (for example `docker compose logs web`)
 
 ## Running it on a server
 
+**One command** on a fresh Ubuntu VM installs and starts everything (Docker, the app, HTTPS,
+firewall, backups), and the same command updates it later. Step by step:
+[docs/INSTALL.md](docs/INSTALL.md).
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bhusan-art/TicketManager/main/deploy/install.sh | sudo bash
+```
+
 [docs/DEPLOY.md](docs/DEPLOY.md) is the step-by-step runbook for a Proxmox VM: Docker, DNS,
 the certificate, `.env`, backups (and copies off the VM), restoring, updating, and logs. In
 short:

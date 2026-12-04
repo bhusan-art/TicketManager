@@ -4,6 +4,9 @@
 #
 #   ./deploy/setup.sh            ask each question (press Enter for the value in brackets)
 #   ./deploy/setup.sh --yes      no questions: take answers from TM_* variables or the defaults
+#   ./deploy/setup.sh --quiet    don't print the next steps (deploy/install.sh does them)
+#
+# Most people don't run this directly: deploy/install.sh runs it and does everything else too.
 #
 # Answers can also come from the environment (handy for scripts):
 #   TM_DOMAIN, TM_ADMIN_EMAIL, TM_ADMIN_NAME, TM_MAIL (none | gmail | microsoft | other),
@@ -15,8 +18,14 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-yes=false
-[[ "${1:-}" == "--yes" ]] && yes=true
+yes=false quiet=false
+for arg in "$@"; do
+  case "$arg" in
+    --yes) yes=true ;;
+    --quiet) quiet=true ;;
+    *) echo "setup: unknown option $arg" >&2; exit 1 ;;
+  esac
+done
 
 die() {
   echo "setup: $*" >&2
@@ -71,14 +80,21 @@ old_name=$(env_value BOOTSTRAP_ADMIN_NAME .env)
 old_tz=$(env_value TZ .env)
 old_smtp_host=$(env_value SMTP_HOST .env)
 
-ask TM_DOMAIN "Domain people will open, e.g. expenses.yourcompany.com" "$old_domain"
+ask TM_DOMAIN "Domain (or IP address) people will open, e.g. expenses.yourcompany.com" "$old_domain"
 domain=${TM_DOMAIN#https://}
 domain=${domain#http://}
 domain=${domain%%/*}
-[[ "$domain" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$ ]] ||
-  die "'$TM_DOMAIN' is not a domain name like expenses.yourcompany.com"
+is_ip=false
+[[ "$domain" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] && is_ip=true
+$is_ip || [[ "$domain" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$ ]] ||
+  die "'$TM_DOMAIN' is not a domain name like expenses.yourcompany.com or an IP address"
+# An IP address has no mail domain, so there is no sensible example email to offer.
+email_default=${old_email:-admin@$domain}
+$is_ip && email_default=$old_email
+mail_domain=$domain
+$is_ip && mail_domain=ticketmanager.local
 
-ask TM_ADMIN_EMAIL "Your email (the first admin)" "${old_email:-admin@$domain}"
+ask TM_ADMIN_EMAIL "Your email (the first admin)" "$email_default"
 [[ "$TM_ADMIN_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] ||
   die "'$TM_ADMIN_EMAIL' is not an email address"
 ask TM_ADMIN_NAME "Your name" "${old_name:-Administrator}"
@@ -99,7 +115,7 @@ fi
 ask TM_MAIL "Mailbox" "$mail_default"
 
 smtp_host=mailpit smtp_port=1025 smtp_secure=false smtp_user='' smtp_password=''
-mail_from="TicketManager <no-reply@$domain>"
+mail_from="TicketManager <no-reply@$mail_domain>"
 case "$TM_MAIL" in
   none) ;;
   keep)
@@ -200,6 +216,9 @@ Wrote .env (only you can read it).
   Admin password:  ${admin_password:-(removed from .env: use the password you set)}
   Email:           $([[ "$smtp_host" == mailpit ]] && echo "not set up yet (Mailpit)" || echo "$smtp_user via $smtp_host")
 
+EOF
+$quiet && exit 0
+cat <<EOF
 Write the admin password down now. You change it after the first sign-in, then remove
 BOOTSTRAP_ADMIN_PASSWORD from .env. Keep a copy of .env in a password manager: backups don't
 include it.
