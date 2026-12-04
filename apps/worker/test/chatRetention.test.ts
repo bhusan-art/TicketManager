@@ -42,11 +42,18 @@ describe.skipIf(!url)('deleting old chats', () => {
     );
     return rows[0]!.id;
   }
+  /** One message from before encryption, and one encrypted with the chat's key. */
   async function say(col: string, id: string) {
     await pool.query(
       `insert into chat_messages (${col}, author_id, author_role, body)
        values ($1, $2, 'employee', 'hi')`,
       [id, userId],
+    );
+    const keyId = await insert('chat_keys', { [col]: id, created_by: userId });
+    await pool.query(
+      `insert into chat_messages (${col}, author_id, author_role, body, key_id)
+       values ($1, $2, 'employee', 'v1.iv.ct', $3)`,
+      [id, userId, keyId],
     );
   }
   async function claim(fields: Record<string, unknown>) {
@@ -72,7 +79,7 @@ describe.skipIf(!url)('deleting old chats', () => {
   const left = async () =>
     (
       await pool.query<{ id: string }>(
-        'select coalesce(voucher_id, advance_id) as id from chat_messages',
+        'select distinct coalesce(voucher_id, advance_id) as id from chat_messages',
       )
     ).rows
       .map((r) => r.id)
@@ -99,8 +106,14 @@ describe.skipIf(!url)('deleting old chats', () => {
       advance_id: openAdv,
     });
 
-    expect(await purgeOldChats(pool, 90, now)).toEqual({ vouchers: 4, advances: 1 });
+    // Two messages per chat: one from before encryption, one encrypted.
+    expect(await purgeOldChats(pool, 90, now)).toEqual({ vouchers: 8, advances: 2 });
     expect(await left()).toEqual([paidRecently, unpaid, inReview, openAdv, taggedOpen].sort());
+    // The chat keys go with them.
+    const keys = await pool.query<{ id: string }>(
+      'select coalesce(voucher_id, advance_id) as id from chat_keys',
+    );
+    expect(keys.rows.map((r) => r.id).sort()).toEqual(await left());
     // The claims themselves stay.
     const { rows } = await pool.query<{ n: number }>('select count(*)::int as n from vouchers');
     expect(rows[0]!.n).toBe(8);

@@ -1,5 +1,6 @@
 import {
   CHAT_INBOX_LIMIT,
+  chatDeviceQuerySchema,
   type ChatConversation,
   type ChatInbox,
   type Role,
@@ -8,7 +9,9 @@ import { and, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'dr
 import { Router } from 'express';
 import { requireAuth } from '../auth/middleware.js';
 import type { DbOrTx } from '../db/client.js';
-import { advances, chatMessages, notifications, users, vouchers } from '../db/schema.js';
+import { advances, chatKeys, chatMessages, notifications, users, vouchers } from '../db/schema.js';
+import { parseQuery } from '../http/validate.js';
+import { keyAccess } from './keys.js';
 import { canViewAdvance } from '../advances/workflow.js';
 import { canView } from '../vouchers/workflow.js';
 import type { Services } from '../services.js';
@@ -17,6 +20,7 @@ type Kind = ChatConversation['kind'];
 interface Caller {
   userId: string;
   activeRole: Role;
+  roles: Role[];
 }
 
 /** The review stage that waits on each reviewer role. */
@@ -56,6 +60,7 @@ async function lastMessages(db: DbOrTx, kind: Kind, ids: string[]) {
     .selectDistinctOn([col], {
       parent: col,
       body: chatMessages.body,
+      keyId: chatMessages.keyId,
       authorId: chatMessages.authorId,
       name: users.name,
       createdAt: chatMessages.createdAt,
@@ -69,6 +74,7 @@ async function lastMessages(db: DbOrTx, kind: Kind, ids: string[]) {
       r.parent!,
       {
         body: r.body,
+        keyId: r.keyId,
         author: { id: r.authorId, name: r.name },
         createdAt: r.createdAt.toISOString(),
       },
@@ -156,7 +162,17 @@ async function advanceCandidates(db: DbOrTx, caller: Caller) {
     .limit(CHAT_INBOX_LIMIT * 3);
 }
 
-export async function chatInbox(db: DbOrTx, caller: Caller): Promise<ChatInbox> {
+/** The key of each listed chat, by claim or advance id. */
+async function keysOf(db: DbOrTx, ids: string[]) {
+  if (ids.length === 0) return new Map<string, string>();
+  const rows = await db
+    .select()
+    .from(chatKeys)
+    .where(or(inArray(chatKeys.voucherId, ids), inArray(chatKeys.advanceId, ids)));
+  return new Map(rows.map((r) => [(r.voucherId ?? r.advanceId)!, r.id]));
+}
+
+export async function chatInbox(db: DbOrTx, caller: Caller, deviceId?: string): Promise<ChatInbox> {
   const vs = (await voucherCandidates(db, caller)).filter((v) => canView(caller, v));
   const as = (await advanceCandidates(db, caller)).filter((a) => canViewAdvance(caller, a));
   const [vLast, aLast, unread] = await Promise.all([
@@ -172,6 +188,8 @@ export async function chatInbox(db: DbOrTx, caller: Caller): Promise<ChatInbox> 
     ),
     unreadIds(db, caller.userId),
   ]);
+  const keys = await keysOf(db, [...vs.map((v) => v.id), ...as.map((a) => a.id)]);
+  const access = await keyAccess(db, caller, deviceId, [...keys.values()]);
 
   const row = (
     kind: Kind,
@@ -184,6 +202,7 @@ export async function chatInbox(db: DbOrTx, caller: Caller): Promise<ChatInbox> 
     purpose: p.purpose,
     employee: { id: p.employeeId, name: p.employeeName },
     lastMessage: last ?? null,
+    key: access.get(keys.get(p.id) ?? '') ?? null,
     unread: unread.has(p.id),
     activityAt: last?.createdAt ?? p.submittedAt!.toISOString(),
   });
@@ -203,7 +222,8 @@ export function chatInboxRouter({ db }: Services) {
   router.use(requireAuth);
 
   router.get('/', async (req, res) => {
-    res.json(await chatInbox(db, req.auth!));
+    const { device } = parseQuery(chatDeviceQuerySchema, req);
+    res.json(await chatInbox(db, req.auth!, device));
   });
 
   router.get('/unread-count', async (req, res) => {
