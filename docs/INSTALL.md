@@ -19,11 +19,11 @@ on your router, or a static IP during install), so phones and PCs always find it
 
 You'll be asked two things first. Pick the row that fits:
 
-| Your situation                                                  | Address                                         | HTTPS         |
-| --------------------------------------------------------------- | ----------------------------------------------- | ------------- |
-| A domain, and port 80 of the VM is reachable from the internet  | `expenses.yourcompany.com` (DNS A record → VM)  | `letsencrypt` |
-| Office-only, with or without a domain                           | the name, or just press Enter for the VM's IP   | `office`      |
-| Your IT gave you a certificate                                  | the name on the certificate                     | `own`         |
+| Your situation                                                 | Address                                        | HTTPS         |
+| -------------------------------------------------------------- | ---------------------------------------------- | ------------- |
+| A domain, and port 80 of the VM is reachable from the internet | `expenses.yourcompany.com` (DNS A record → VM) | `letsencrypt` |
+| Office-only, with or without a domain                          | the name, or just press Enter for the VM's IP  | `office`      |
+| Your IT gave you a certificate                                 | the name on the certificate                    | `own`         |
 
 - **letsencrypt** gives a certificate every browser trusts and renews itself. If the check fails
   (DNS not set yet, router not forwarding port 80), the script uses an office certificate for now
@@ -101,13 +101,13 @@ sign-in secret and all data stay. The old `.env` is saved as `.env.backup-<time>
 
 ## Options
 
-| Option            | What it does                                                    |
-| ----------------- | --------------------------------------------------------------- |
-| `--reconfigure`   | Ask the questions again                                         |
-| `--yes`           | No questions; answers come from `TM_*` variables (see below)    |
-| `--dir <folder>`  | Install somewhere other than `/opt/ticketmanager`               |
-| `--branch <name>` | Run another version than `main`                                 |
-| `--no-firewall`   | Don't touch the firewall                                        |
+| Option            | What it does                                                 |
+| ----------------- | ------------------------------------------------------------ |
+| `--reconfigure`   | Ask the questions again                                      |
+| `--yes`           | No questions; answers come from `TM_*` variables (see below) |
+| `--dir <folder>`  | Install somewhere other than `/opt/ticketmanager`            |
+| `--branch <name>` | Run another version than `main`                              |
+| `--no-firewall`   | Don't touch the firewall                                     |
 
 Unattended install, e.g. from a Proxmox cloud-init script:
 
@@ -124,12 +124,12 @@ The mailbox variables (`TM_MAIL`, `TM_SMTP_*`) are listed at the top of `deploy/
 The script stops at the first problem and says what to do. Fix it and run the same command
 again: every step is safe to repeat.
 
-| Message                                         | What to do                                                                                     |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `Let's Encrypt couldn't reach http://<name>`    | Check the DNS A record and that the router forwards port 80 to the VM, then run it again       |
-| `files in /opt/ticketmanager were changed`      | Someone edited the app's files. `cd /opt/ticketmanager && git status` shows which              |
-| `the app didn't start within 10 minutes`        | `cd /opt/ticketmanager && docker compose logs --tail=50 api web`                               |
-| A FAIL line from preflight                      | It says what to fix. Run `cd /opt/ticketmanager && ./deploy/preflight.sh` again after fixing   |
+| Message                                      | What to do                                                                                   |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `Let's Encrypt couldn't reach http://<name>` | Check the DNS A record and that the router forwards port 80 to the VM, then run it again     |
+| `files in /opt/ticketmanager were changed`   | Someone edited the app's files. `cd /opt/ticketmanager && git status` shows which            |
+| `the app didn't start within 10 minutes`     | `cd /opt/ticketmanager && docker compose logs --tail=50 api web`                             |
+| A FAIL line from preflight                   | It says what to fix. Run `cd /opt/ticketmanager && ./deploy/preflight.sh` again after fixing |
 
 Backups, restoring and logs are the same as in the manual runbook: [DEPLOY.md](DEPLOY.md)
 sections 7 to 10.
